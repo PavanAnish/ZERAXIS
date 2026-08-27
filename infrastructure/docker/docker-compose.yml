@@ -4,6 +4,7 @@ networks:
 
 volumes:
   postgres_data:
+  falco_events:
 
 services:
   # --- Local OCI Registry ---
@@ -135,5 +136,62 @@ services:
       postgres:
         condition: service_healthy
       registry:
+        condition: service_started
+    restart: unless-stopped
+
+  # --- Phase 5: Falco Runtime Sensor ---
+  # Observes container syscalls via modern eBPF.
+  # Requires pid:host and specific Linux capabilities for eBPF attachment.
+  # Does NOT mount Docker socket — container identity comes from cgroups.
+  # Does NOT use privileged:true — explicit capabilities only.
+  # Output: JSON events written to shared volume for Runtime Engine consumption.
+  falco:
+    image: falcosecurity/falco:0.44.1
+    pid: host
+    cap_drop:
+      - ALL
+    cap_add:
+      - SYS_ADMIN     # Required for BPF ring buffer on Docker Desktop kernel 7.0.12-linuxkit
+      - BPF            # eBPF program loading
+      - PERFMON        # Perf event access for eBPF
+      - SYS_RESOURCE   # Memory locking for BPF maps
+      - SYS_PTRACE     # Process inspection for eBPF
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys/kernel/debug:/sys/kernel/debug:ro
+      - ../../engines/runtime/falco/zeraxis_config.yaml:/etc/falco/config.d/zeraxis.yaml:ro
+      - ../../engines/runtime/falco/rules.local.yaml:/etc/falco/falco_rules.local.yaml:ro
+      - falco_events:/var/run/falco
+    networks:
+      - zeraxis-lab
+    restart: unless-stopped
+
+  # --- Phase 5: Runtime Monitoring Engine ---
+  # Consumes Falco JSON telemetry, resolves container identity via Discovery API,
+  # normalizes events into the Phase 4 unified envelope, persists to PostgreSQL + NATS.
+  # Entirely unprivileged — no Docker socket, no host mounts, no capabilities.
+  runtime-engine:
+    build:
+      context: ../..
+      dockerfile: engines/runtime/Dockerfile
+    ports:
+      - "8092:8092"
+    networks:
+      - zeraxis-lab
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/zeraxis?sslmode=disable
+      - NATS_URL=nats://nats:4222
+      - DISCOVERY_API_URL=http://discovery-engine:8090
+      - SUPPLY_CHAIN_API_URL=http://supply-chain-engine:8091
+      - FALCO_EVENTS_PATH=/var/run/falco/events.jsonl
+      - API_PORT=8092
+    volumes:
+      - falco_events:/var/run/falco:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      discovery-engine:
+        condition: service_started
+      falco:
         condition: service_started
     restart: unless-stopped
