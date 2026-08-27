@@ -1,7 +1,0 @@
-- rule: ZERAXIS_TEST_ALL
-  desc: Catch all execve, connect, and open
-  condition: (evt.type = execve) or (evt.type = connect) or (evt.type = open or evt.type = openat)
-  output: >
-    {"event":"%evt.type", "proc":"%proc.name", "cmd":"%proc.cmdline", "container_id":"%container.id", "fd.name":"%fd.name"}
-  priority: WARNING
-  tags: [test]
