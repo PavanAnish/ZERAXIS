@@ -1,5 +1,3 @@
-version: '3.8'
-
 networks:
   zeraxis-lab:
     driver: bridge
@@ -66,3 +64,26 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # --- Phase 2: Discovery Engine ---
+  # The discovery engine observes infrastructure through the Docker API.
+  # It does NOT modify containers — read-only behavior is enforced at the
+  # code level. The Docker socket mount gives API access; the :ro flag
+  # only prevents replacing/deleting the socket file itself.
+  discovery-engine:
+    build:
+      context: ../../engines/discovery
+    ports:
+      - "8090:8090"   # Development/internal access only — do not expose to untrusted networks
+    networks:
+      - zeraxis-lab
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/zeraxis?sslmode=disable
+      - DISCOVERY_INTERVAL=30s
+      - API_PORT=8090
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped

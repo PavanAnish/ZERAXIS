@@ -1,22 +1,30 @@
-.PHONY: up down build status test-health logs clean
+.PHONY: up down build status test-health test-discovery logs discovery-logs clean
+
+COMPOSE := docker compose -f infrastructure/docker/docker-compose.yml
 
 up:
-	docker compose -f infrastructure/docker/docker-compose.yml up -d --build
+	$(COMPOSE) up -d --build
 
 down:
-	docker compose -f infrastructure/docker/docker-compose.yml down
+	$(COMPOSE) down
 
 build:
-	docker compose -f infrastructure/docker/docker-compose.yml build
+	$(COMPOSE) build
 
 status:
-	docker compose -f infrastructure/docker/docker-compose.yml ps
+	$(COMPOSE) ps
 
 test-health:
 	./scripts/test-health.sh
 
+test-discovery:
+	./scripts/test-discovery.sh
+
 logs:
-	docker compose -f infrastructure/docker/docker-compose.yml logs -f
+	$(COMPOSE) logs -f
+
+discovery-logs:
+	$(COMPOSE) logs -f discovery-engine
 
 clean:
-	docker compose -f infrastructure/docker/docker-compose.yml down -v
+	$(COMPOSE) down -v
