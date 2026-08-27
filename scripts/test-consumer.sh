@@ -7,4 +7,4 @@ cd "$DIR"
 
 export NATS_URL="nats://127.0.0.1:4222"
 echo "Starting NATS consumer test script..."
-go run test-consumer.go
+go run test-consumer.go "$@"

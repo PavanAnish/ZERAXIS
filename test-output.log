@@ -1,0 +1,19 @@
+Starting NATS consumer test script...
+========================================
+  ZERAXIS Phase 4 NATS Consumer Test  
+========================================
+✅ Connected to NATS: nats://127.0.0.1:4222
+✅ Subscribed to: zeraxis.events.>
+Waiting up to 60 seconds for a valid event...
+
+[Event Received] Subject: zeraxis.events.supplychain.scan.started
+Payload: {"event_id":"86a0f69d-de5b-48b2-b4ff-623cdd60f6de","event_type":"SCAN_STARTED","event_version":1,"timestamp":"2026-08-27T09:13:03.255757964Z","source":"supply-chain","image_digest":"sha256:4e16020b7a6b9edea32ccf19ec046aeb45f3b8c3f9e7fc3c57729b6697cdc84d","metadata":{"image_ref":"registry:5000/zeraxis/gateway:latest","scan_id":"895da471-c37b-49d8-b1c2-96b48acd67ba"},"subject":"zeraxis.events.supplychain.scan.started"}
+✅ Event successfully validated!
+  Event ID:      86a0f69d-de5b-48b2-b4ff-623cdd60f6de
+  Event Type:    SCAN_STARTED
+  Event Version: 1
+  Timestamp:     2026-08-27 09:13:03.255757964 +0000 UTC
+  Source:        supply-chain
+  Subject:       zeraxis.events.supplychain.scan.started
+
+✅ Verification successful! A valid unified event was received and processed.
