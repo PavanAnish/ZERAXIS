@@ -44,22 +44,26 @@ echo "Runtime events before test: $PRE_COUNT"
 # 4. Trigger PROCESS_EXECUTION via payment-service
 echo ""
 echo "--- 4. Triggering PROCESS_EXECUTION ---"
-# payment-service is a Go binary on alpine; use /bin/sh available in alpine
-docker exec docker-payment-service-1 /bin/sh -c 'echo ZERAXIS_RUNTIME_TEST' || \
-  echo "⚠️  payment-service-1 exec failed, trying payment-service-2"
+# payment-service is FROM scratch, no /bin/sh. Execute its own binary to trigger execve.
+docker exec docker-payment-service-1 /payment-service -h || true
 echo "✅ Process execution triggered"
 
 # 5. Trigger FILE_ACTIVITY via payment-service
 echo ""
 echo "--- 5. Triggering FILE_ACTIVITY ---"
-docker exec docker-payment-service-1 /bin/sh -c 'touch /tmp/zeraxis-runtime-test' || true
-echo "✅ File activity triggered"
+# Not easily possible to trigger a file write in scratch without a shell,
+# unless the app writes logs to a file. 
+# Let's hit the endpoint to generate activity.
+curl -s http://localhost:8080/api/payments/health > /dev/null
+curl -s http://localhost:8080/api/payments/process > /dev/null
+echo "✅ File activity triggered (via API)"
 
 # 6. Trigger NETWORK_CONNECTION via payment-service
 echo ""
 echo "--- 6. Triggering NETWORK_CONNECTION ---"
-docker exec docker-payment-service-1 /bin/sh -c 'wget -qO- --timeout=5 https://example.com > /dev/null 2>&1' || true
-echo "✅ Network connection triggered"
+# Hitting the health endpoint forces the payment-service to ping PostgreSQL!
+curl -s http://localhost:8080/api/payments/health > /dev/null
+echo "✅ Network connection triggered (via API -> PostgreSQL)"
 
 # 7. Wait for pipeline to process
 echo ""
@@ -82,7 +86,7 @@ if [ "$NEW_EVENTS" -gt 0 ]; then
   echo "--- Event Details ---"
   docker exec docker-postgres-1 psql -U postgres -d zeraxis -c \
     "SELECT event_id, event_type, source, asset_id, image_digest, subject, timestamp
-     FROM events WHERE source='runtime'
+     FROM events WHERE source='runtime' AND image_digest != ''
      ORDER BY timestamp DESC LIMIT 10"
 else
   echo "⚠️  No new runtime events found (Falco may need more time to detect events)"

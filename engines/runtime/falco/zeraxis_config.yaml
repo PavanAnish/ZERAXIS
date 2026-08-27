@@ -30,7 +30,7 @@ http_output:
 buffered_outputs: true
 
 # Only load ZERAXIS rules
-rules_file:
+rules_files:
   - /etc/falco/falco_rules.local.yaml
 
 # Syscall buffer size (8MB per CPU pair)
