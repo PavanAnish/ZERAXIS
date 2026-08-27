@@ -24,7 +24,6 @@ services:
     command: ["-m", "8222"] # Optional monitoring port
     ports:
       - "8222:8222" # Monitor UI exposed for debugging only
-      - "4222:4222" # Client port exposed for host script
     networks:
       - zeraxis-lab
 

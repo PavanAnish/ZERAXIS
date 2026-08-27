@@ -1,19 +1,23 @@
-Starting NATS consumer test script...
-========================================
-  ZERAXIS Phase 4 NATS Consumer Test  
-========================================
-✅ Connected to NATS: nats://127.0.0.1:4222
-✅ Subscribed to: zeraxis.events.>
-Waiting up to 60 seconds for a valid event...
-
-[Event Received] Subject: zeraxis.events.supplychain.scan.started
-Payload: {"event_id":"86a0f69d-de5b-48b2-b4ff-623cdd60f6de","event_type":"SCAN_STARTED","event_version":1,"timestamp":"2026-08-27T09:13:03.255757964Z","source":"supply-chain","image_digest":"sha256:4e16020b7a6b9edea32ccf19ec046aeb45f3b8c3f9e7fc3c57729b6697cdc84d","metadata":{"image_ref":"registry:5000/zeraxis/gateway:latest","scan_id":"895da471-c37b-49d8-b1c2-96b48acd67ba"},"subject":"zeraxis.events.supplychain.scan.started"}
-✅ Event successfully validated!
-  Event ID:      86a0f69d-de5b-48b2-b4ff-623cdd60f6de
-  Event Type:    SCAN_STARTED
-  Event Version: 1
-  Timestamp:     2026-08-27 09:13:03.255757964 +0000 UTC
-  Source:        supply-chain
-  Subject:       zeraxis.events.supplychain.scan.started
-
-✅ Verification successful! A valid unified event was received and processed.
+Starting NATS consumer test script inside docker network...
+Unable to find image 'golang:1.23-alpine' locally
+1.23-alpine: Pulling from library/golang
+4f4fb700ef54: Pulling fs layer
+7d1a427e917c: Pulling fs layer
+6e174226ea69: Pulling fs layer
+382d65ac76eb: Pulling fs layer
+13eebdc497b7: Pulling fs layer
+4f4fb700ef54: Already exists
+5d4177a99985: Download complete
+1b39d08a038e: Download complete
+13eebdc497b7: Download complete
+7d1a427e917c: Download complete
+6e174226ea69: Download complete
+6e174226ea69: Pull complete
+7d1a427e917c: Pull complete
+382d65ac76eb: Download complete
+382d65ac76eb: Pull complete
+4f4fb700ef54: Pull complete
+13eebdc497b7: Pull complete
+Digest: sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f
+Status: Downloaded newer image for golang:1.23-alpine
+go: go.mod requires go >= 1.27.0 (running go 1.23.12; GOTOOLCHAIN=local)
