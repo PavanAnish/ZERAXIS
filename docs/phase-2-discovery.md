@@ -33,6 +33,9 @@ The engine collects:
 - Port bindings (distinguishing internal container ports from host-published ports)
 - Network memberships (IP addresses and gateways within Docker networks)
 
+> [!NOTE]
+> **Self-Discovery**: Because the Discovery Engine runs as a container within the Docker environment it is monitoring, it will naturally discover itself and add itself to the inventory as a tracked asset. This is intentional behavior, as the security platform needs visibility into its own components.
+
 ## Relationship Model
 In Phase 2, the engine discovers `NETWORK_MEMBERSHIP` relationships. These are pairwise connections created between any two assets that share a Docker network. 
 

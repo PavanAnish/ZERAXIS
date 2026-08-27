@@ -74,8 +74,8 @@ ASSETS=$(curl -sf "$DISCOVERY_URL/api/v1/assets")
 ASSET_COUNT=$(echo "$ASSETS" | python3 -c "import sys,json; print(len(json.load(sys.stdin)))")
 echo "  Total assets discovered: $ASSET_COUNT"
 
-# Check for each expected lab service
-for SERVICE in gateway auth-service product-service payment-service postgres; do
+# Check for each expected lab service (and the discovery engine itself)
+for SERVICE in gateway auth-service product-service payment-service postgres discovery-engine; do
     check "Found $SERVICE" "$DISCOVERY_URL/api/v1/assets" "$SERVICE"
 done
 
