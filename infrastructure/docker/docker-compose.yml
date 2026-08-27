@@ -6,9 +6,20 @@ volumes:
   postgres_data:
 
 services:
+  # --- Local OCI Registry ---
+  # Used to store Phase 1 images so the Supply Chain engine can scan them
+  # without needing Docker socket access.
+  registry:
+    image: registry:2
+    ports:
+      - "5001:5000"
+    networks:
+      - zeraxis-lab
+
   gateway:
     build:
       context: ../../services/gateway
+    image: 127.0.0.1:5001/zeraxis/gateway:latest
     ports:
       - "8080:8080"
     networks:
@@ -21,12 +32,14 @@ services:
   auth-service:
     build:
       context: ../../services/auth
+    image: 127.0.0.1:5001/zeraxis/auth-service:latest
     networks:
       - zeraxis-lab
 
   product-service:
     build:
       context: ../../services/product
+    image: 127.0.0.1:5001/zeraxis/product-service:latest
     networks:
       - zeraxis-lab
     environment:
@@ -38,6 +51,7 @@ services:
   payment-service:
     build:
       context: ../../services/payment
+    image: 127.0.0.1:5001/zeraxis/payment-service:latest
     networks:
       - zeraxis-lab
     environment:
@@ -86,4 +100,27 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+
+  # --- Phase 3: Supply Chain Engine ---
+  # Scans images by pulling them from the registry:5000 service.
+  # Has NO Docker socket access.
+  supply-chain-engine:
+    build:
+      context: ../../engines/supply-chain
+    ports:
+      - "8091:8091"
+    networks:
+      - zeraxis-lab
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/zeraxis?sslmode=disable
+      - API_PORT=8091
+      - DISCOVERY_API_URL=http://discovery-engine:8090
+      - REGISTRY_URL=registry:5000
+      - SCAN_INTERVAL=1h
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry:
+        condition: service_started
     restart: unless-stopped
