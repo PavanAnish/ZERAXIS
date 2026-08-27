@@ -10,3 +10,4 @@ COPY --from=builder /gateway /gateway
 ENV PORT=8080
 EXPOSE 8080
 ENTRYPOINT ["/gateway"]
+LABEL org.zeraxis.test="identity-test-1"

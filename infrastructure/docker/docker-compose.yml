@@ -16,6 +16,18 @@ services:
     networks:
       - zeraxis-lab
 
+  # --- Unified Event Infrastructure ---
+  # NATS is the transport backbone for Phase 4+. 
+  # It is strictly internal to the Docker network.
+  nats:
+    image: nats:2.10-alpine
+    command: ["-m", "8222"] # Optional monitoring port
+    ports:
+      - "8222:8222" # Monitor UI exposed for debugging only
+      - "4222:4222" # Client port exposed for host script
+    networks:
+      - zeraxis-lab
+
   gateway:
     build:
       context: ../../services/gateway
@@ -86,7 +98,8 @@ services:
   # only prevents replacing/deleting the socket file itself.
   discovery-engine:
     build:
-      context: ../../engines/discovery
+      context: ../..
+      dockerfile: engines/discovery/Dockerfile
     ports:
       - "8090:8090"   # Development/internal access only — do not expose to untrusted networks
     networks:
@@ -107,7 +120,8 @@ services:
   # Has NO Docker socket access.
   supply-chain-engine:
     build:
-      context: ../../engines/supply-chain
+      context: ../..
+      dockerfile: engines/supply-chain/Dockerfile
     ports:
       - "8091:8091"
     networks:

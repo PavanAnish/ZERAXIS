@@ -23,6 +23,8 @@ func NewServer(repo *repository.Postgres, port string) *Server {
 	mux.HandleFunc("/api/v1/images/", s.handleImagesPrefix)
 	mux.HandleFunc("/api/v1/images", s.handleImages)
 	mux.HandleFunc("/api/v1/policy-decisions", s.handlePolicyDecisions)
+	mux.HandleFunc("/api/v1/assets/", s.handleAssetsPrefix)
+	mux.HandleFunc("/api/v1/scans", s.handleScans)
 
 	s.server = &http.Server{
 		Addr:         ":" + port,
@@ -115,6 +117,38 @@ func (s *Server) handlePolicyDecisions(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(decisions)
+}
+
+func (s *Server) handleScans(w http.ResponseWriter, r *http.Request) {
+	scans, err := s.repo.GetScans(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(scans)
+}
+
+func (s *Server) handleAssetsPrefix(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.Path[len("/api/v1/assets/"):]
+	parts := stringSplitNonEmpty(path, '/')
+	if len(parts) < 2 {
+		http.NotFound(w, r)
+		return
+	}
+
+	assetID := parts[0]
+	if parts[1] == "supply-chain" {
+		data, err := s.repo.GetAssetSupplyChain(r.Context(), assetID)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(data)
+	} else {
+		http.NotFound(w, r)
+	}
 }
 
 func stringSplitNonEmpty(s string, sep rune) []string {

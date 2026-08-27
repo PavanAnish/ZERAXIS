@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/pavanvanish/zeraxis/engines/discovery/internal/api"
-	dockerclient "github.com/pavanvanish/zeraxis/engines/discovery/internal/docker"
 	"github.com/pavanvanish/zeraxis/engines/discovery/internal/discovery"
+	dockerclient "github.com/pavanvanish/zeraxis/engines/discovery/internal/docker"
 	"github.com/pavanvanish/zeraxis/engines/discovery/internal/repository"
+	"github.com/pavanvanish/zeraxis/pkg/events"
 )
 
 func main() {
@@ -59,10 +60,20 @@ func main() {
 	defer repo.Close()
 	slog.Info("PostgreSQL connected, migrations applied")
 
+	// Initialize NATS Publisher
+	natsURL := getEnv("NATS_URL", "nats://nats:4222")
+	pub, err := events.NewNATSPublisher(natsURL)
+	if err != nil {
+		slog.Error("Failed to initialize NATS publisher", "error", err)
+		os.Exit(1)
+	}
+	defer pub.Close()
+	slog.Info("NATS Publisher connected")
+
 	// Create discovery components
 	scanner := discovery.NewScanner(docker)
 	reconciler := discovery.NewReconciler()
-	loop := discovery.NewLoop(scanner, reconciler, repo, interval)
+	loop := discovery.NewLoop(scanner, reconciler, repo, pub, interval)
 
 	// Create API server
 	server := api.NewServer(repo, apiPort)

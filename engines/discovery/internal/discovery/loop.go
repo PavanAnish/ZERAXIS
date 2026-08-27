@@ -2,10 +2,12 @@ package discovery
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"time"
 
 	"github.com/pavanvanish/zeraxis/engines/discovery/internal/models"
+	"github.com/pavanvanish/zeraxis/pkg/events"
 )
 
 // Repository defines the persistence interface for the discovery loop.
@@ -19,6 +21,7 @@ type Repository interface {
 	MarkAssetRemoved(ctx context.Context, assetID string, timestamp time.Time) error
 	RemoveRelationship(ctx context.Context, relID string) error
 	RecordEvent(ctx context.Context, event models.DiscoveryEvent) error
+	InsertUnifiedEvent(ctx context.Context, eventBytes []byte) error
 }
 
 // Loop runs periodic discovery scans and reconciles the results.
@@ -26,15 +29,17 @@ type Loop struct {
 	scanner    *Scanner
 	reconciler *Reconciler
 	repo       Repository
+	publisher  events.Publisher
 	interval   time.Duration
 }
 
 // NewLoop creates a new discovery loop.
-func NewLoop(scanner *Scanner, reconciler *Reconciler, repo Repository, interval time.Duration) *Loop {
+func NewLoop(scanner *Scanner, reconciler *Reconciler, repo Repository, pub events.Publisher, interval time.Duration) *Loop {
 	return &Loop{
 		scanner:    scanner,
 		reconciler: reconciler,
 		repo:       repo,
+		publisher:  pub,
 		interval:   interval,
 	}
 }
@@ -174,12 +179,56 @@ func (l *Loop) runScan(ctx context.Context) {
 
 	// Record events
 	for _, event := range reconciled.Events {
+		// Old event record for Phase 2 compatibility
 		if err := l.repo.RecordEvent(ctx, event); err != nil {
-			slog.Error("Failed to record event",
+			slog.Error("Failed to record legacy event",
 				"event_id", event.ID,
-				"event_type", event.EventType,
 				"error", err,
 			)
+		}
+
+		// Create unified event
+		ue := events.NewEvent(event.EventType, events.SourceDiscovery, event.Timestamp)
+		ue.EventID = event.ID // Use the SAME ID for deduplication
+		ue.AssetID = event.AssetID
+		ue.Subject = events.GenerateSubject(events.SourceDiscovery, event.EventType)
+		
+		// Move details to metadata
+		metadata := map[string]interface{}{
+			"asset_name": event.AssetName,
+			"scan_id":    event.ScanID,
+		}
+		
+		// If details is a json object, merge it
+		var details map[string]interface{}
+		if err := json.Unmarshal([]byte(event.Details), &details); err == nil {
+			for k, v := range details {
+				metadata[k] = v
+			}
+		} else {
+			metadata["details"] = event.Details
+		}
+		
+		metaBytes, _ := json.Marshal(metadata)
+		ue.Metadata = metaBytes
+
+		if err := ue.Validate(); err != nil {
+			slog.Error("Invalid unified event", "error", err, "event_id", ue.EventID)
+			continue
+		}
+
+		ueBytes, _ := json.Marshal(ue)
+		
+		// 1. PostgreSQL
+		if err := l.repo.InsertUnifiedEvent(ctx, ueBytes); err != nil {
+			slog.Error("Failed to persist unified event to PostgreSQL", "error", err, "event_id", ue.EventID)
+			continue // If Postgres fails, do NOT publish to NATS. It lacks durability.
+		}
+
+		// 2. NATS Publish
+		if err := l.publisher.Publish(ctx, ue); err != nil {
+			slog.Error("Failed to publish event to NATS", "error", err, "event_id", ue.EventID)
+			// We DO NOT rollback Postgres. Postgres is durable. NATS failure is logged.
 		}
 	}
 

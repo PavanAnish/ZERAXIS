@@ -382,6 +382,53 @@ func (p *Postgres) GetEvents(ctx context.Context, limit int) ([]models.Discovery
 	return events, rows.Err()
 }
 
+func (p *Postgres) InsertUnifiedEvent(ctx context.Context, eventBytes []byte) error {
+	// Unmarshal to access fields, but keep original bytes for JSONB
+	// We need the raw struct to easily extract the fields.
+	// Actually, we can just use a map or struct.
+	// Let's decode into a map since we don't import pkg/events here to avoid circular dependencies if not needed,
+	// wait we can import pkg/events since we already modified go.mod.
+	// But to avoid importing pkg/events in repo if we just want to execute a query:
+	
+	// We should just accept the structured type from the caller or parse it.
+	// Let's use the standard Go JSON parsing to extract what we need.
+	var evt struct {
+		EventID       string `json:"event_id"`
+		EventType     string `json:"event_type"`
+		EventVersion  int    `json:"event_version"`
+		Timestamp     time.Time `json:"timestamp"`
+		Source        string `json:"source"`
+		AssetID       string `json:"asset_id"`
+		ImageDigest   string `json:"image_digest"`
+		Severity      string `json:"severity"`
+		CorrelationID *string `json:"correlation_id"`
+		TraceID       *string `json:"trace_id"`
+		Metadata      json.RawMessage `json:"metadata"`
+		Subject       string `json:"subject"`
+	}
+	if err := json.Unmarshal(eventBytes, &evt); err != nil {
+		return err
+	}
+
+	_, err := p.db.ExecContext(ctx, `
+		INSERT INTO events (
+			event_id, event_type, event_version, timestamp, source, 
+			asset_id, image_digest, severity, correlation_id, trace_id, 
+			metadata, subject
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+	`, evt.EventID, evt.EventType, evt.EventVersion, evt.Timestamp, evt.Source,
+		nullIfEmpty(evt.AssetID), nullIfEmpty(evt.ImageDigest), nullIfEmpty(evt.Severity),
+		evt.CorrelationID, evt.TraceID, evt.Metadata, evt.Subject)
+	return err
+}
+
+func nullIfEmpty(s string) interface{} {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
 // Close closes the database connection.
 func (p *Postgres) Close() error {
 	return p.db.Close()

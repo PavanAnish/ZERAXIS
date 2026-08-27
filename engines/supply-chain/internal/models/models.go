@@ -81,6 +81,14 @@ type PolicyDecision struct {
 	EvaluatedAt   time.Time `json:"evaluated_at"`
 }
 
+type AssetSupplyChain struct {
+	AssetID        string           `json:"asset_id"`
+	Image          Image            `json:"image"`
+	SBOMs          []SBOM           `json:"sboms"`
+	Vulnerabilities []Vulnerability `json:"vulnerabilities"`
+	Decisions      []PolicyDecision `json:"decisions"`
+}
+
 // Discovery API Types (to decode from Phase 2 API)
 type DiscoveryAsset struct {
 	AssetID string `json:"asset_id"`

@@ -13,6 +13,7 @@ import (
 	"github.com/pavanvanish/zeraxis/engines/supply-chain/internal/policy"
 	"github.com/pavanvanish/zeraxis/engines/supply-chain/internal/repository"
 	"github.com/pavanvanish/zeraxis/engines/supply-chain/internal/scanner"
+	"github.com/pavanvanish/zeraxis/pkg/events"
 )
 
 func main() {
@@ -35,6 +36,16 @@ func main() {
 	}
 	defer repo.Close()
 
+	// Initialize NATS Publisher
+	natsURL := getEnv("NATS_URL", "nats://nats:4222")
+	pub, err := events.NewNATSPublisher(natsURL)
+	if err != nil {
+		slog.Error("Failed to initialize NATS publisher", "error", err)
+		os.Exit(1)
+	}
+	defer pub.Close()
+	slog.Info("NATS Publisher connected")
+
 	localScanner := scanner.NewLocalScanner()
 	polCfg := policy.NewConfig(
 		getEnv("POLICY_CRITICAL", "BLOCK"),
@@ -43,7 +54,7 @@ func main() {
 		getEnv("POLICY_LOW", "RECORD"),
 	)
 
-	eng := engine.NewEngine(repo, localScanner, polCfg, discURL, regURL, interval)
+	eng := engine.NewEngine(localScanner, repo, pub, discURL, regURL, polCfg, interval)
 	srv := api.NewServer(repo, apiPort)
 
 	ctx, cancel := context.WithCancel(context.Background())

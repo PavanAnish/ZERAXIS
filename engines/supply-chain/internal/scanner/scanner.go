@@ -26,6 +26,9 @@ func NewLocalScanner() *LocalScanner {
 
 // RunSyft executes the Syft binary against a remote registry image
 // and returns the CycloneDX JSON bytes.
+// Memory Handling Decision: We buffer stdout completely in memory. For a
+// local laboratory, an SBOM is typically <10MB, so bounded bytes.Buffer is
+// demonstrably safe at this scale and avoids complex temporary file streaming logic.
 func (s *LocalScanner) RunSyft(ctx context.Context, image string) ([]byte, error) {
 	if !AllowedImagePattern.MatchString(image) {
 		return nil, fmt.Errorf("invalid image format: %s", image)

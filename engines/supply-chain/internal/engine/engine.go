@@ -18,31 +18,34 @@ import (
 	"github.com/pavanvanish/zeraxis/engines/supply-chain/internal/repository"
 	"github.com/pavanvanish/zeraxis/engines/supply-chain/internal/sbom"
 	"github.com/pavanvanish/zeraxis/engines/supply-chain/internal/scanner"
+	"github.com/pavanvanish/zeraxis/pkg/events"
 )
 
 type Engine struct {
 	repo         *repository.Postgres
 	scanner      scanner.Scanner
-	policyConfig policy.Config
+	publisher    events.Publisher
 	discoveryURL string
+	policyConfig policy.Config
+	scanInterval time.Duration
 	registryURL  string
-	interval     time.Duration
 }
 
-func NewEngine(repo *repository.Postgres, scanner scanner.Scanner, policyConfig policy.Config, discoveryURL, registryURL string, interval time.Duration) *Engine {
+func NewEngine(scanner scanner.Scanner, repo *repository.Postgres, pub events.Publisher, discoveryURL string, registryURL string, policyConfig policy.Config, scanInterval time.Duration) *Engine {
 	return &Engine{
-		repo:         repo,
 		scanner:      scanner,
-		policyConfig: policyConfig,
+		repo:         repo,
+		publisher:    pub,
 		discoveryURL: discoveryURL,
 		registryURL:  registryURL,
-		interval:     interval,
+		policyConfig: policyConfig,
+		scanInterval: scanInterval,
 	}
 }
 
 func (e *Engine) Run(ctx context.Context) {
 	e.RunOnce(ctx)
-	ticker := time.NewTicker(e.interval)
+	ticker := time.NewTicker(e.scanInterval)
 	defer ticker.Stop()
 
 	for {
@@ -60,7 +63,10 @@ func (e *Engine) RunOnce(ctx context.Context) {
 	start := time.Now()
 	slog.Info("Starting supply chain cycle")
 
-	assets, err := e.fetchAssets(ctx)
+	cycleCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+
+	assets, err := e.fetchAssets(cycleCtx)
 	if err != nil {
 		slog.Error("Failed to fetch assets from discovery", "error", err)
 		return
@@ -71,39 +77,64 @@ func (e *Engine) RunOnce(ctx context.Context) {
 		if asset.Image == "" {
 			continue
 		}
-		// If image matches 127.0.0.1:5001, rewrite to registry:5000 so the internal scanner can reach it
 		scanImage := strings.Replace(asset.Image, "127.0.0.1:5001", e.registryURL, 1)
 		scanImage = strings.Replace(scanImage, "localhost:5001", e.registryURL, 1)
-
 		uniqueImages[scanImage] = append(uniqueImages[scanImage], asset)
 	}
 
 	for imageRef, mappedAssets := range uniqueImages {
-		// Only scan images that actually originate from our local registry for this lab
 		if !strings.HasPrefix(imageRef, e.registryURL) {
 			slog.Debug("Skipping non-registry image", "image", imageRef)
 			continue
 		}
-
-		e.scanImage(ctx, imageRef, mappedAssets)
+		e.scanImage(cycleCtx, imageRef, mappedAssets)
 	}
 
 	slog.Info("Supply chain cycle complete", "duration_ms", time.Since(start).Milliseconds())
 }
 
+func (e *Engine) publishEvent(ctx context.Context, eventType string, imageDigest string, severity string, metadata map[string]interface{}) {
+	evt := events.NewEvent(eventType, events.SourceSupplyChain, time.Now())
+	evt.ImageDigest = imageDigest
+	if severity != "" {
+		evt.Severity = severity
+	}
+	evt.Subject = events.GenerateSubject(events.SourceSupplyChain, eventType)
+	metaBytes, _ := json.Marshal(metadata)
+	evt.Metadata = metaBytes
+
+	if err := evt.Validate(); err != nil {
+		slog.Error("Invalid unified event generated in supply chain", "error", err, "event_type", eventType)
+		return
+	}
+
+	ueBytes, _ := json.Marshal(evt)
+	if err := e.repo.InsertUnifiedEvent(ctx, ueBytes); err != nil {
+		slog.Error("Failed to persist supply chain event to PostgreSQL", "error", err, "event_type", eventType)
+		return
+	}
+
+	if err := e.publisher.Publish(ctx, evt); err != nil {
+		slog.Error("Failed to publish supply chain event to NATS", "error", err, "event_type", eventType)
+	}
+}
+
 func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models.DiscoveryAsset) {
 	slog.Info("Processing image", "image", imageRef, "asset_count", len(assets))
 
-	// Derive an image ID from the reference (in a real system we'd use the actual digest,
-	// here we simulate by hashing the reference since the scanner will pull latest)
-	h := sha256.Sum256([]byte(imageRef))
-	imageID := hex.EncodeToString(h[:])
+	digest, err := e.getRegistryDigest(ctx, imageRef)
+	if err != nil {
+		slog.Error("Failed to fetch image digest", "image", imageRef, "error", err)
+		return
+	}
+	
+	imageID := digest
 
 	img := models.Image{
 		ImageID:       imageID,
-		Repository:    imageRef, // keeping it simple
+		Repository:    imageRef,
 		Tag:           "latest",
-		Digest:        imageID,
+		Digest:        digest,
 		DiscoveredAt:  time.Now(),
 		LastScannedAt: time.Now(),
 	}
@@ -127,13 +158,22 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 		StartedAt: time.Now(),
 	}
 	e.repo.CreateScan(ctx, scan)
+	
+	e.publishEvent(ctx, events.EventTypeScanStarted, imageID, "", map[string]interface{}{
+		"scan_id": scan.ScanID,
+		"image_ref": imageRef,
+	})
 
-	// Generate SBOM
 	slog.Info("Running Syft", "image", imageRef)
 	sbomData, err := e.scanner.RunSyft(ctx, imageRef)
 	if err != nil {
 		slog.Error("Syft failed", "image", imageRef, "error", err)
 		e.repo.CompleteScan(ctx, scan.ScanID, "failed", err.Error())
+		e.publishEvent(ctx, events.EventTypeScanFailed, imageID, "", map[string]interface{}{
+			"scan_id": scan.ScanID,
+			"error": err.Error(),
+			"stage": "sbom_generation",
+		})
 		return
 	}
 
@@ -141,6 +181,10 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 	if err != nil {
 		slog.Error("Failed to parse CycloneDX", "error", err)
 		e.repo.CompleteScan(ctx, scan.ScanID, "failed", "sbom parse error")
+		e.publishEvent(ctx, events.EventTypeScanFailed, imageID, "", map[string]interface{}{
+			"scan_id": scan.ScanID,
+			"error": "sbom parse error",
+		})
 		return
 	}
 
@@ -157,30 +201,39 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 		RawSBOM:        sbomData,
 	}
 	e.repo.CreateSBOM(ctx, sbomModel)
+	
+	e.publishEvent(ctx, events.EventTypeSBOMGenerated, imageID, "", map[string]interface{}{
+		"scan_id": scan.ScanID,
+		"sbom_id": sbomModel.SBOMID,
+		"package_count": sbomModel.PackageCount,
+	})
 
 	for _, comp := range cdx.Components {
-		pkgIDHash := sha256.Sum256([]byte(comp.Name + comp.Version + comp.Type))
+		eco := normalizeEcosystem(comp.PURL, "")
+		pkgIDHash := sha256.Sum256([]byte(comp.Name + comp.Version + eco))
 		pkgID := hex.EncodeToString(pkgIDHash[:])
 
 		pkg := models.Package{
 			PackageID:   pkgID,
 			Name:        comp.Name,
 			Version:     comp.Version,
-			PackageType: comp.Type,
+			PackageType: eco,
 			PURL:        comp.PURL,
 		}
 		e.repo.UpsertPackage(ctx, pkg)
 		e.repo.LinkSBOMPackage(ctx, sbomModel.SBOMID, pkgID)
 	}
 
-	// Vulnerability Scan using Trivy on the generated SBOM
 	slog.Info("Running Trivy", "image", imageRef)
-	
-	// Create a temporary file to hold the SBOM for Trivy
 	tmpFile, err := os.CreateTemp("", "sbom-*.json")
 	if err != nil {
 		slog.Error("Failed to create temp file for SBOM", "error", err)
 		e.repo.CompleteScan(ctx, scan.ScanID, "failed", err.Error())
+		e.publishEvent(ctx, events.EventTypeScanFailed, imageID, "", map[string]interface{}{
+			"scan_id": scan.ScanID,
+			"error": err.Error(),
+			"stage": "vulnerability_scan",
+		})
 		return
 	}
 	defer os.Remove(tmpFile.Name())
@@ -188,6 +241,11 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 	if _, err := tmpFile.Write(sbomData); err != nil {
 		slog.Error("Failed to write temp SBOM", "error", err)
 		e.repo.CompleteScan(ctx, scan.ScanID, "failed", err.Error())
+		e.publishEvent(ctx, events.EventTypeScanFailed, imageID, "", map[string]interface{}{
+			"scan_id": scan.ScanID,
+			"error": err.Error(),
+			"stage": "vulnerability_scan",
+		})
 		return
 	}
 	tmpFile.Close()
@@ -196,6 +254,11 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 	if err != nil {
 		slog.Error("Trivy failed", "image", imageRef, "error", err)
 		e.repo.CompleteScan(ctx, scan.ScanID, "failed", err.Error())
+		e.publishEvent(ctx, events.EventTypeScanFailed, imageID, "", map[string]interface{}{
+			"scan_id": scan.ScanID,
+			"error": err.Error(),
+			"stage": "vulnerability_scan",
+		})
 		return
 	}
 
@@ -203,21 +266,25 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 	if err != nil {
 		slog.Error("Failed to parse Trivy", "error", err)
 		e.repo.CompleteScan(ctx, scan.ScanID, "failed", "trivy parse error")
+		e.publishEvent(ctx, events.EventTypeScanFailed, imageID, "", map[string]interface{}{
+			"scan_id": scan.ScanID,
+			"error": "trivy parse error",
+		})
 		return
 	}
 
 	var crit, high, med, low int
 	for _, res := range report.Results {
+		eco := normalizeEcosystem("", res.Class)
 		for _, v := range res.Vulnerabilities {
-			pkgIDHash := sha256.Sum256([]byte(v.PkgName + v.InstalledVersion + res.Class)) // Simplified match
+			pkgIDHash := sha256.Sum256([]byte(v.PkgName + v.InstalledVersion + eco))
 			pkgID := hex.EncodeToString(pkgIDHash[:])
 
-			// Also try to ensure the package exists just in case Syft didn't find it but Trivy did
 			e.repo.UpsertPackage(ctx, models.Package{
 				PackageID:   pkgID,
 				Name:        v.PkgName,
 				Version:     v.InstalledVersion,
-				PackageType: res.Class,
+				PackageType: eco,
 			})
 
 			vulnIDHash := sha256.Sum256([]byte(v.VulnerabilityID + pkgID + imageID))
@@ -238,6 +305,15 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 			}
 			e.repo.UpsertVulnerability(ctx, vulnModel)
 
+			e.publishEvent(ctx, events.EventTypeVulnerabilityFound, imageID, v.Severity, map[string]interface{}{
+				"scan_id": scan.ScanID,
+				"vuln_id": vulnModel.VulnID,
+				"identifier": v.VulnerabilityID,
+				"package_name": v.PkgName,
+				"installed_version": v.InstalledVersion,
+				"fixed_version": v.FixedVersion,
+			})
+
 			switch strings.ToUpper(v.Severity) {
 			case "CRITICAL":
 				crit++
@@ -251,7 +327,6 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 		}
 	}
 
-	// Policy Decision
 	action, reason := e.policyConfig.Evaluate(crit, high, med, low)
 	decision := models.PolicyDecision{
 		DecisionID:    uuid.New().String(),
@@ -266,10 +341,97 @@ func (e *Engine) scanImage(ctx context.Context, imageRef string, assets []models
 		LowCount:      low,
 		EvaluatedAt:   time.Now(),
 	}
-	e.repo.CreatePolicyDecision(ctx, decision)
+	if err := e.repo.CreatePolicyDecision(ctx, decision); err != nil {
+		slog.Error("Failed to store policy decision", "error", err)
+	}
 
-	e.repo.CompleteScan(ctx, scan.ScanID, "completed", "")
+	e.publishEvent(ctx, events.EventTypePolicyDecisionCreated, imageID, "", map[string]interface{}{
+		"scan_id": scan.ScanID,
+		"decision_id": decision.DecisionID,
+		"result": decision.Result,
+		"reason": decision.Reason,
+	})
+
+	if err := e.repo.CompleteScan(ctx, scan.ScanID, "completed", ""); err != nil {
+		slog.Error("Failed to complete scan", "error", err)
+	}
+
+	e.publishEvent(ctx, events.EventTypeScanCompleted, imageID, "", map[string]interface{}{
+		"scan_id": scan.ScanID,
+		"critical": crit,
+		"high": high,
+		"medium": med,
+		"low": low,
+		"decision": string(action),
+	})
+
 	slog.Info("Image scan completed successfully", "image", imageRef, "vulnerabilities", crit+high+med+low, "decision", action)
+}
+
+func normalizeEcosystem(syftPURL, trivyType string) string {
+	if trivyType != "" {
+		trivyType = strings.ToLower(trivyType)
+		// Map some common trivy types to standard names
+		if trivyType == "gomod" {
+			return "golang"
+		} else if trivyType == "alpine" {
+			return "apk"
+		}
+		return trivyType
+	}
+	
+	if syftPURL != "" {
+		// e.g. pkg:golang/github.com/... -> golang
+		parts := strings.Split(syftPURL, "/")
+		if len(parts) > 0 {
+			scheme := strings.Split(parts[0], ":")
+			if len(scheme) == 2 {
+				return scheme[1]
+			}
+		}
+	}
+	return "unknown"
+}
+
+func (e *Engine) getRegistryDigest(ctx context.Context, imageRef string) (string, error) {
+	// imageRef example: registry:5000/zeraxis/gateway:latest
+	parts := strings.Split(imageRef, "/")
+	if len(parts) < 2 {
+		return "", fmt.Errorf("invalid image format: %s", imageRef)
+	}
+	registry := parts[0]
+	rest := strings.Join(parts[1:], "/")
+	
+	nameAndTag := strings.Split(rest, ":")
+	name := nameAndTag[0]
+	tag := "latest"
+	if len(nameAndTag) > 1 {
+		tag = nameAndTag[1]
+	}
+
+	url := fmt.Sprintf("http://%s/v2/%s/manifests/%s", registry, name, tag)
+	req, err := http.NewRequestWithContext(ctx, "HEAD", url, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("registry API returned %d", resp.StatusCode)
+	}
+
+	digest := resp.Header.Get("Docker-Content-Digest")
+	if digest == "" {
+		return "", fmt.Errorf("no digest header returned")
+	}
+
+	return digest, nil
 }
 
 func (e *Engine) fetchAssets(ctx context.Context) ([]models.DiscoveryAsset, error) {

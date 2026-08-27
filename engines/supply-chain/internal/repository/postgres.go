@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -277,6 +278,129 @@ func (p *Postgres) GetPolicyDecisions(ctx context.Context) ([]models.PolicyDecis
 		decisions = append(decisions, d)
 	}
 	return decisions, nil
+}
+
+func (p *Postgres) GetScans(ctx context.Context) ([]models.Scan, error) {
+	rows, err := p.db.QueryContext(ctx, `
+		SELECT scan_id, image_id, scan_type, status, started_at, completed_at, error, syft_version, trivy_version
+		FROM supply_chain_scans
+		ORDER BY started_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var scans []models.Scan
+	for rows.Next() {
+		var s models.Scan
+		var comp sql.NullTime
+		var errStr, syft, trivy sql.NullString
+		if err := rows.Scan(&s.ScanID, &s.ImageID, &s.ScanType, &s.Status, &s.StartedAt, &comp, &errStr, &syft, &trivy); err != nil {
+			return nil, err
+		}
+		if comp.Valid { s.CompletedAt = comp.Time }
+		if errStr.Valid { s.Error = errStr.String }
+		if syft.Valid { s.SyftVersion = syft.String }
+		if trivy.Valid { s.TrivyVersion = trivy.String }
+		scans = append(scans, s)
+	}
+	return scans, nil
+}
+
+func (p *Postgres) GetAssetSupplyChain(ctx context.Context, assetID string) (models.AssetSupplyChain, error) {
+	var result models.AssetSupplyChain
+	result.AssetID = assetID
+
+	// Get latest image for asset
+	row := p.db.QueryRowContext(ctx, `
+		SELECT i.image_id, i.repository, i.tag, i.digest, i.created_at, i.size_bytes, i.discovered_at, i.last_scanned_at
+		FROM supply_chain_images i
+		JOIN supply_chain_asset_images a ON i.image_id = a.image_id
+		WHERE a.asset_id = $1
+		ORDER BY a.last_seen DESC LIMIT 1
+	`, assetID)
+
+	var img models.Image
+	var createdAt, lastScanned sql.NullTime
+	err := row.Scan(&img.ImageID, &img.Repository, &img.Tag, &img.Digest, &createdAt, &img.SizeBytes, &img.DiscoveredAt, &lastScanned)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return result, fmt.Errorf("no image found for asset %s", assetID)
+		}
+		return result, err
+	}
+	if createdAt.Valid { img.CreatedAt = createdAt.Time }
+	if lastScanned.Valid { img.LastScannedAt = lastScanned.Time }
+	result.Image = img
+
+	// Get SBOMs
+	sboms, err := p.GetSBOMByImage(ctx, img.ImageID)
+	if err != nil { return result, err }
+	result.SBOMs = sboms
+
+	// Get Vulnerabilities
+	vulns, err := p.GetVulnerabilitiesByImage(ctx, img.ImageID)
+	if err != nil { return result, err }
+	result.Vulnerabilities = vulns
+
+	// Get Decisions
+	rows, err := p.db.QueryContext(ctx, `
+		SELECT decision_id, image_id, scan_id, policy_version, result, reason, critical_count, high_count, medium_count, low_count, evaluated_at
+		FROM supply_chain_policy_decisions
+		WHERE image_id = $1
+		ORDER BY evaluated_at DESC LIMIT 5
+	`, img.ImageID)
+	if err != nil { return result, err }
+	defer rows.Close()
+
+	for rows.Next() {
+		var d models.PolicyDecision
+		if err := rows.Scan(&d.DecisionID, &d.ImageID, &d.ScanID, &d.PolicyVersion, &d.Result, &d.Reason, &d.CriticalCount, &d.HighCount, &d.MediumCount, &d.LowCount, &d.EvaluatedAt); err != nil {
+			return result, err
+		}
+		result.Decisions = append(result.Decisions, d)
+	}
+
+	return result, nil
+}
+
+func (p *Postgres) InsertUnifiedEvent(ctx context.Context, eventBytes []byte) error {
+	var evt struct {
+		EventID       string `json:"event_id"`
+		EventType     string `json:"event_type"`
+		EventVersion  int    `json:"event_version"`
+		Timestamp     time.Time `json:"timestamp"`
+		Source        string `json:"source"`
+		AssetID       string `json:"asset_id"`
+		ImageDigest   string `json:"image_digest"`
+		Severity      string `json:"severity"`
+		CorrelationID *string `json:"correlation_id"`
+		TraceID       *string `json:"trace_id"`
+		Metadata      json.RawMessage `json:"metadata"`
+		Subject       string `json:"subject"`
+	}
+	if err := json.Unmarshal(eventBytes, &evt); err != nil {
+		return err
+	}
+
+	_, err := p.db.ExecContext(ctx, `
+		INSERT INTO events (
+			event_id, event_type, event_version, timestamp, source, 
+			asset_id, image_digest, severity, correlation_id, trace_id, 
+			metadata, subject
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+	`, evt.EventID, evt.EventType, evt.EventVersion, evt.Timestamp, evt.Source,
+		nullIfEmpty(evt.AssetID), nullIfEmpty(evt.ImageDigest), nullIfEmpty(evt.Severity),
+		evt.CorrelationID, evt.TraceID, evt.Metadata, evt.Subject)
+	return err
+}
+
+func nullIfEmpty(s string) interface{} {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 func (p *Postgres) Close() error {
