@@ -7,7 +7,6 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
-	"strings"
 	"time"
 )
 
@@ -38,8 +37,8 @@ func main() {
 
 	// Setup reverse proxies
 	setupProxy(mux, "/api/auth/", "http://auth-service:8081")
-	setupProxy(mux, "/api/products", "http://product-service:8082")
-	setupProxy(mux, "/api/payments", "http://payment-service:8083")
+	setupProxy(mux, "/api/products/", "http://product-service:8082")
+	setupProxy(mux, "/api/payments/", "http://payment-service:8083")
 
 	// Middleware for logging
 	handler := logMiddleware(mux)
@@ -64,19 +63,14 @@ func setupProxy(mux *http.ServeMux, pathPrefix, targetURL string) {
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	
-	mux.HandleFunc(pathPrefix, func(w http.ResponseWriter, r *http.Request) {
-		// Strip /api prefix when forwarding to downstream services if needed, 
-		// but for simplicity we'll just let downstream handle the full path or strip it here.
-		// For now, let's forward as is, downstream will mount on /api/...
-		proxy.ServeHTTP(w, r)
-	})
+	// Strip prefix so /api/auth/health hits /health on the target
+	mux.Handle(pathPrefix, http.StripPrefix(pathPrefix, proxy))
 }
 
 func logMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		
-		// Create a custom ResponseWriter to capture status code
 		rw := &responseWriter{w, http.StatusOK}
 		next.ServeHTTP(rw, r)
 		
