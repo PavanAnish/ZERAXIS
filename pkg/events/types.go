@@ -66,3 +66,9 @@ func GenerateSubject(source, eventType string) string {
 
 	return fmt.Sprintf("zeraxis.events.%s.%s", domain, action)
 }
+
+// Phase 6.4 Event Types
+const (
+	EventTypeRecommendationCreated = "RECOMMENDATION_CREATED"
+	EventTypeRecommendationUpdated = "RECOMMENDATION_UPDATED"
+)

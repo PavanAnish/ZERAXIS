@@ -134,6 +134,8 @@ func (s *Server) handleIncidentRouter(w http.ResponseWriter, r *http.Request) {
 		s.handleGetRisk(w, r, incidentID)
 	case "attack-chain":
 		s.handleGetAttackChain(w, r, incidentID)
+	case "recommendations":
+		s.handleGetRecommendations(w, r, incidentID)
 	default:
 		// Phase 6.4 endpoints (recommendations) are not implemented here.
 		http.Error(w, "endpoint not implemented in Phase 6.3", http.StatusNotFound)
@@ -226,9 +228,45 @@ func (s *Server) handleGetIncident(w http.ResponseWriter, r *http.Request, id st
 
 // ====== GET /api/v1/incidents/{id}/timeline ======
 
+type TimelineEvent struct {
+	Timestamp   time.Time   `json:"timestamp"`
+	EventType   string      `json:"event_type"`
+	EventID     string      `json:"event_id,omitempty"`
+	FindingID   string      `json:"finding_id,omitempty"`
+	IncidentID  string      `json:"incident_id,omitempty"`
+	Severity    string      `json:"severity,omitempty"`
+	Details     interface{} `json:"details,omitempty"`
+}
+
 func (s *Server) handleGetTimeline(w http.ResponseWriter, r *http.Request, id string) {
+	timeline, err := s.repo.GetIncidentTimeline(r.Context(), id)
+	if err != nil {
+		slog.Error("GetIncidentTimeline DB error", "incident_id", id, "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if timeline == nil {
+		// Verify if incident exists
+		inc, err2 := s.repo.GetIncidentByID(r.Context(), id)
+		if err2 != nil || inc == nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"incident_id": id,
+		"timeline": timeline,
+	})
+}
+
+
+// ====== GET /api/v1/incidents/{id}/recommendations ======
+
+func (s *Server) handleGetRecommendations(w http.ResponseWriter, r *http.Request, id string) {
 	inc, err := s.repo.GetIncidentByID(r.Context(), id)
 	if err != nil {
+		slog.Error("GetIncident DB error", "incident_id", id, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -237,16 +275,16 @@ func (s *Server) handleGetTimeline(w http.ResponseWriter, r *http.Request, id st
 		return
 	}
 
-	findings, err := s.repo.GetIncidentFindings(r.Context(), id)
+	recs, err := s.repo.GetIncidentRecommendations(r.Context(), id)
 	if err != nil {
-		slog.Error("GetIncidentFindings DB error", "incident_id", id, "error", err)
+		slog.Error("GetRecommendations DB error", "incident_id", id, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"incident": inc,
-		"findings": findings,
+		"incident_id":     id,
+		"recommendations": recs,
 	})
 }
 

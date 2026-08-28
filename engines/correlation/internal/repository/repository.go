@@ -120,7 +120,7 @@ func (r *Repository) GetIncidentByID(ctx context.Context, id string) (*models.In
 		       first_seen, last_seen, coalesce(resolved_at, '0001-01-01'::timestamptz),
 		       created_at, updated_at
 		FROM incidents
-		WHERE incident_id = $1$1
+		WHERE incident_id = $1
 	`, id)
 
 	inc := &models.Incident{}
@@ -200,7 +200,7 @@ func (r *Repository) GetIncidentFindings(ctx context.Context, incidentID string)
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT incident_id, finding_id, linked_at
 		FROM incident_findings
-		WHERE incident_id = $1$1
+		WHERE incident_id = $1
 		ORDER BY linked_at ASC
 	`, incidentID)
 	if err != nil {

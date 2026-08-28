@@ -72,6 +72,8 @@ type MetricsSnapshot struct {
 	StateEvictions      int64
 	DatabaseErrors      int64
 	NATSErrors          int64
+	RecommendationsGenerated int64
+	RecommendationsSuppressed int64
 }
 
 // metrics holds live atomic counters protected by a mutex.
@@ -88,6 +90,8 @@ type metrics struct {
 	stateEvictions      int64
 	databaseErrors      int64
 	natsErrors          int64
+	recsGenerated       int64
+	recsSuppressed      int64
 }
 
 func (m *metrics) inc(p *int64) {
@@ -111,6 +115,8 @@ func (m *metrics) snapshot() MetricsSnapshot {
 		StateEvictions:      m.stateEvictions,
 		DatabaseErrors:      m.databaseErrors,
 		NATSErrors:          m.natsErrors,
+		RecommendationsGenerated: m.recsGenerated,
+		RecommendationsSuppressed: m.recsSuppressed,
 	}
 }
 

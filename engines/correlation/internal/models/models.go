@@ -4,7 +4,10 @@
 // They will be populated by Phase 6.3.
 package models
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // IncidentStatus represents the lifecycle state of an incident.
 type IncidentStatus string
@@ -78,4 +81,21 @@ func MaxSeverity(a, b string) string {
 		return b
 	}
 	return a
+}
+
+// Phase 6.4 Recommendation Model
+type Recommendation struct {
+	RecommendationID string          `json:"recommendation_id"`
+	IncidentID       string          `json:"incident_id"`
+	Action           string          `json:"action"`
+	TargetType       *string         `json:"target_type,omitempty"`
+	TargetID         *string         `json:"target_id,omitempty"`
+	Priority         string          `json:"priority"`
+	Confidence       *int            `json:"confidence,omitempty"`
+	Reason           string          `json:"reason"`
+	Evidence         json.RawMessage `json:"evidence"`
+	ModelVersion     string          `json:"model_version"`
+	Status           string          `json:"status"` // PROPOSED, ACKNOWLEDGED, DISMISSED
+	CreatedAt        time.Time       `json:"created_at"`
+	UpdatedAt        time.Time       `json:"updated_at"`
 }
