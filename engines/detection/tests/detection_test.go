@@ -45,7 +45,7 @@ func TestCELEvaluator(t *testing.T) {
 		Metadata:  []byte(`{"process": "bash"}`),
 	}
 
-	matches, err := engine.Evaluate(evt)
+	matches, err := engine.EvaluateStateless(evt, nil)
 	if err != nil {
 		t.Fatalf("Evaluation failed: %v", err)
 	}
@@ -86,16 +86,13 @@ func TestIntegrationDB(t *testing.T) {
 	repo := repository.New(db)
 	repo.EnsureSchema(context.Background())
 
-	fp := fingerprint.Generate("rule-test", 1, "asset-test", "digest-test", map[string]string{})
-	
 	f := models.Finding{
-		Fingerprint: fp,
-		RuleID:      "rule-test",
+		Fingerprint: "test-fp-" + uuid.New().String(),
+		RuleID:      "test-rule",
 		RuleVersion: 1,
 		Severity:    "HIGH",
 		Confidence:  "HIGH",
-		AssetID:     "asset-test",
-		ImageDigest: "digest-test",
+		Status:      "OPEN",
 		FirstSeen:   time.Now(),
 		LastSeen:    time.Now(),
 		Evidence:    "test",

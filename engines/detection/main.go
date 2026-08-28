@@ -258,6 +258,7 @@ func processMatches(matches []models.Rule, evts []events.Event, repo *repository
 			RuleID:            r.RuleID,
 			Severity:          r.Severity,
 			AssetID:           lastEvt.AssetID,
+			ImageDigest:       lastEvt.ImageDigest,
 			TriggeringEventID: lastEvt.EventID,
 		}
 		if !isNew {

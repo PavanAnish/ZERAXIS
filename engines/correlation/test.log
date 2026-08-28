@@ -1,0 +1,43 @@
+?   	github.com/pavanvanish/zeraxis/engines/correlation/cmd/correlation	[no test files]
+?   	github.com/pavanvanish/zeraxis/engines/correlation/internal/api	[no test files]
+# github.com/pavanvanish/zeraxis/engines/correlation/internal/correlator [github.com/pavanvanish/zeraxis/engines/correlation/internal/correlator.test]
+internal/correlator/correlator_phase63_test.go:14:7: undefined: setupTestCorrelator
+internal/correlator/correlator_phase63_test.go:15:8: undefined: cleanupTest
+FAIL	github.com/pavanvanish/zeraxis/engines/correlation/internal/correlator [build failed]
+?   	github.com/pavanvanish/zeraxis/engines/correlation/internal/models	[no test files]
+?   	github.com/pavanvanish/zeraxis/engines/correlation/internal/repository	[no test files]
+=== RUN   TestCalculateRisk_CriticalVuln_NoRuntime
+--- PASS: TestCalculateRisk_CriticalVuln_NoRuntime (0.00s)
+=== RUN   TestCalculateRisk_CriticalVuln_Execution
+--- PASS: TestCalculateRisk_CriticalVuln_Execution (0.00s)
+=== RUN   TestCalculateRisk_HighVuln_Execution
+--- PASS: TestCalculateRisk_HighVuln_Execution (0.00s)
+=== RUN   TestCalculateRisk_WeakEvidence_SuspiciousNetwork
+--- PASS: TestCalculateRisk_WeakEvidence_SuspiciousNetwork (0.00s)
+=== RUN   TestCalculateRisk_DecayBoundary
+=== RUN   TestCalculateRisk_DecayBoundary/0_hours
+=== RUN   TestCalculateRisk_DecayBoundary/6_hours
+=== RUN   TestCalculateRisk_DecayBoundary/12_hours
+=== RUN   TestCalculateRisk_DecayBoundary/18_hours
+=== RUN   TestCalculateRisk_DecayBoundary/23.99_hours
+=== RUN   TestCalculateRisk_DecayBoundary/24_hours
+=== RUN   TestCalculateRisk_DecayBoundary/>24_hours
+--- PASS: TestCalculateRisk_DecayBoundary (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/0_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/6_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/12_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/18_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/23.99_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/24_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/>24_hours (0.00s)
+=== RUN   TestCalculateRisk_UnknownBehavior
+--- PASS: TestCalculateRisk_UnknownBehavior (0.00s)
+=== RUN   TestCalculateRisk_PolicyBlock
+--- PASS: TestCalculateRisk_PolicyBlock (0.00s)
+=== RUN   TestCalculateRisk_InvalidAttackSequence
+--- PASS: TestCalculateRisk_InvalidAttackSequence (0.00s)
+=== RUN   TestCalculateRisk_ImpactInference
+--- PASS: TestCalculateRisk_ImpactInference (0.00s)
+PASS
+ok  	github.com/pavanvanish/zeraxis/engines/correlation/internal/risk	(cached)
+FAIL

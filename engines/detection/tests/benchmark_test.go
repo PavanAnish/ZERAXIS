@@ -57,17 +57,17 @@ func BenchmarkTemporalEngine_MemorySafety(b *testing.B) {
 		// Introduce 90% noise (Step 1 only) to force sequence tracking and eviction
 		if i%10 != 0 {
 			evt := makeBenchEvent("PROCESS_EXECUTION", cid, now.Add(time.Duration(i)*time.Millisecond))
-			mgr.Receive(evt)
+			mgr.Receive(evt, nil)
 		} else {
 			// Complete a sequence
 			e1 := makeBenchEvent("PROCESS_EXECUTION", cid, now.Add(time.Duration(i)*time.Millisecond))
 			e2 := makeBenchEvent("FILE_ACTIVITY", cid, now.Add(time.Duration(i)*time.Millisecond+1))
 			e3 := makeBenchEvent("NETWORK_CONNECTION", cid, now.Add(time.Duration(i)*time.Millisecond+2))
 			eFlush := makeBenchEvent("FLUSH", cid, now.Add(time.Duration(i)*time.Millisecond+3000))
-			mgr.Receive(e1)
-			mgr.Receive(e2)
-			mgr.Receive(e3)
-			mgr.Receive(eFlush)
+			mgr.Receive(e1, nil)
+			mgr.Receive(e2, nil)
+			mgr.Receive(e3, nil)
+			mgr.Receive(eFlush, nil)
 		}
 	}
 

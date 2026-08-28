@@ -51,10 +51,10 @@ func TestTemporalA_B_C_WithinWindow(t *testing.T) {
 	e3 := makeEvent("C", "end", "c1", now.Add(2*time.Second))
 	eFlush := makeEvent("FLUSH", "", "c1", now.Add(5*time.Second)) // Advance watermark
 
-	mgr.Receive(e1)
-	mgr.Receive(e2)
-	mgr.Receive(e3)
-	res := mgr.Receive(eFlush)
+	mgr.Receive(e1, nil)
+	mgr.Receive(e2, nil)
+	mgr.Receive(e3, nil)
+	res := mgr.Receive(eFlush, nil)
 	if len(res) != 1 {
 		t.Fatalf("Expected 1 finding, got %d", len(res))
 	}
@@ -69,10 +69,10 @@ func TestTemporalA_B_C_OutsideWindow(t *testing.T) {
 	e3 := makeEvent("C", "end", "c1", now.Add(15*time.Second)) // outside 10s window
 	eFlush := makeEvent("FLUSH", "", "c1", now.Add(20*time.Second)) // Advance watermark
 
-	mgr.Receive(e1)
-	mgr.Receive(e2)
-	mgr.Receive(e3)
-	res := mgr.Receive(eFlush)
+	mgr.Receive(e1, nil)
+	mgr.Receive(e2, nil)
+	mgr.Receive(e3, nil)
+	res := mgr.Receive(eFlush, nil)
 	if len(res) != 0 {
 		t.Fatal("Expected NO finding, window expired")
 	}
@@ -88,10 +88,10 @@ func TestTemporalA_C_B_OutOfOrder(t *testing.T) {
 	eFlush := makeEvent("FLUSH", "", "c1", now.Add(5*time.Second)) // Advance watermark
 
 	// Arrival order: e1, e3, e2
-	mgr.Receive(e1)
-	mgr.Receive(e3) // C arrives. Should be buffered.
-	mgr.Receive(e2) // B arrives
-	res := mgr.Receive(eFlush)
+	mgr.Receive(e1, nil)
+	mgr.Receive(e3, nil) // C arrives. Should be buffered.
+	mgr.Receive(e2, nil) // B arrives
+	res := mgr.Receive(eFlush, nil)
 	if len(res) != 1 {
 		t.Fatalf("Expected 1 finding due to out of order buffer, got %d", len(res))
 	}
@@ -106,10 +106,10 @@ func TestDifferentContainerID(t *testing.T) {
 	e3 := makeEvent("C", "end", "c1", now.Add(2*time.Second))
 	eFlush := makeEvent("FLUSH", "", "c1", now.Add(5*time.Second)) // Advance watermark
 
-	mgr.Receive(e1)
-	mgr.Receive(e2)
-	mgr.Receive(e3)
-	res := mgr.Receive(eFlush)
+	mgr.Receive(e1, nil)
+	mgr.Receive(e2, nil)
+	mgr.Receive(e3, nil)
+	res := mgr.Receive(eFlush, nil)
 	if len(res) != 0 {
 		t.Fatal("Expected NO finding, states are isolated by container_id")
 	}

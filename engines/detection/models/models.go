@@ -61,5 +61,6 @@ type FindingEvent struct {
 	RuleID            string `json:"rule_id"`
 	Severity          string `json:"severity"`
 	AssetID           string `json:"asset_id,omitempty"`
+	ImageDigest       string `json:"image_digest,omitempty"`
 	TriggeringEventID string `json:"triggering_event_id"`
 }
