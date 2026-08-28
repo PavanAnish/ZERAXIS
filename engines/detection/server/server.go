@@ -17,6 +17,29 @@ func New(db *sql.DB) *Server {
 	return &Server{db: db}
 }
 
+func (s *Server) HandleFindingContext(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(r.URL.Path, "/")
+	if len(parts) < 5 {
+		http.Error(w, "Invalid path", http.StatusBadRequest)
+		return
+	}
+	findingID := parts[4]
+
+	var evidence string
+	err := s.db.QueryRow("SELECT evidence FROM findings WHERE finding_id = $1", findingID).Scan(&evidence)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			if strings.HasPrefix(r.URL.Path, "/api/v1/assets/") && strings.HasSuffix(r.URL.Path, "/security-context") { s.HandleAssetSecurityContext(w, r); return }; http.Error(w, "Not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(evidence))
+}
+
 func (s *Server) HandleTimeline(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(r.URL.Path, "/")
 	if len(parts) < 5 {
@@ -25,19 +48,17 @@ func (s *Server) HandleTimeline(w http.ResponseWriter, r *http.Request) {
 	}
 	findingID := parts[4]
 
-	// Query finding
 	var f models.Finding
 	err := s.db.QueryRow("SELECT finding_id, rule_id, severity FROM findings WHERE finding_id = $1", findingID).Scan(&f.FindingID, &f.RuleID, &f.Severity)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			http.Error(w, "Not found", http.StatusNotFound)
+			if strings.HasPrefix(r.URL.Path, "/api/v1/assets/") && strings.HasSuffix(r.URL.Path, "/security-context") { s.HandleAssetSecurityContext(w, r); return }; http.Error(w, "Not found", http.StatusNotFound)
 			return
 		}
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	// Query finding events
 	rows, err := s.db.Query("SELECT event_id FROM finding_events WHERE finding_id = $1", findingID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -55,7 +76,7 @@ func (s *Server) HandleTimeline(w http.ResponseWriter, r *http.Request) {
 
 	resp := map[string]interface{}{
 		"finding": f,
-		"timeline": events, // In reality, we'd join with the events table to get full payloads, but events table is in unified_events. For this service boundary, returning IDs is safe.
+		"timeline": events,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -68,7 +89,49 @@ func (s *Server) Start() {
 			s.HandleTimeline(w, r)
 			return
 		}
-		http.Error(w, "Not found", http.StatusNotFound)
+		if strings.HasSuffix(r.URL.Path, "/context") || strings.HasSuffix(r.URL.Path, "/evidence") {
+			s.HandleFindingContext(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/assets/") && strings.HasSuffix(r.URL.Path, "/security-context") { s.HandleAssetSecurityContext(w, r); return }; http.Error(w, "Not found", http.StatusNotFound)
 	})
 	go http.ListenAndServe(":8093", nil)
+}
+
+func (s *Server) HandleAssetSecurityContext(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(r.URL.Path, "/")
+	if len(parts) < 5 {
+		http.Error(w, "Invalid path", http.StatusBadRequest)
+		return
+	}
+	assetID := parts[4]
+
+	// Find the latest image digest for this asset
+	var digest string
+	err := s.db.QueryRow(`
+		SELECT i.digest 
+		FROM supply_chain_images i
+		JOIN supply_chain_asset_images a ON a.image_id = i.image_id
+		WHERE a.asset_id = $1
+		ORDER BY a.last_seen DESC LIMIT 1
+	`, assetID).Scan(&digest)
+	
+	if err != nil {
+		if err == sql.ErrNoRows {
+			if strings.HasPrefix(r.URL.Path, "/api/v1/assets/") && strings.HasSuffix(r.URL.Path, "/security-context") { s.HandleAssetSecurityContext(w, r); return }; http.Error(w, "Not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// This is a minimal implementation, ideally it would reuse resolver logic if imported.
+	resp := map[string]interface{}{
+		"asset_id": assetID,
+		"image_digest": digest,
+		"status": "Available via Supply Chain Context API",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
 }

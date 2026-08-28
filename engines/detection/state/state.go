@@ -55,7 +55,7 @@ func NewManager(engine *evaluator.Engine) *Manager {
 	}
 }
 
-func (m *Manager) Receive(evt events.Event) []*SequenceState {
+func (m *Manager) Receive(evt events.Event, scContext map[string]interface{}) []*SequenceState {
 	m.Metrics.Received++
 	now := time.Now()
 
@@ -119,14 +119,14 @@ func (m *Manager) Receive(evt events.Event) []*SequenceState {
 		readyEvent := cs.Buffer[0]
 		cs.Buffer = cs.Buffer[1:]
 		
-		comps := m.evaluateStateMachine(cs, readyEvent)
+		comps := m.evaluateStateMachine(cs, readyEvent, scContext)
 		completed = append(completed, comps...)
 	}
 
 	return completed
 }
 
-func (m *Manager) evaluateStateMachine(cs *ContainerState, evt events.Event) []*SequenceState {
+func (m *Manager) evaluateStateMachine(cs *ContainerState, evt events.Event, scContext map[string]interface{}) []*SequenceState {
 	var completed []*SequenceState
 	var remaining []*SequenceState
 
@@ -137,7 +137,7 @@ func (m *Manager) evaluateStateMachine(cs *ContainerState, evt events.Event) []*
 			continue
 		}
 
-		matched, err := m.Engine.EvaluateTemporalStep(seq.Rule.RuleID, seq.CurrentStep, evt, seq.Matched)
+		matched, err := m.Engine.EvaluateTemporalStep(seq.Rule.RuleID, seq.CurrentStep, evt, seq.Matched, scContext)
 		if err == nil && matched {
 			seq.Matched = append(seq.Matched, evt)
 			seq.CurrentStep++
@@ -156,7 +156,7 @@ func (m *Manager) evaluateStateMachine(cs *ContainerState, evt events.Event) []*
 	cs.ActiveSequences = remaining
 
 	for _, rule := range m.Engine.GetTemporalRules() {
-		matched, err := m.Engine.EvaluateTemporalStep(rule.RuleID, 0, evt, nil)
+		matched, err := m.Engine.EvaluateTemporalStep(rule.RuleID, 0, evt, nil, scContext)
 		if err == nil && matched {
 			if len(cs.ActiveSequences) >= MaxSequencesPerCont {
 				m.Metrics.Dropped++

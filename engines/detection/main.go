@@ -20,11 +20,12 @@ import (
 	"github.com/pavanvanish/zeraxis/engines/detection/repository"
 	"github.com/pavanvanish/zeraxis/engines/detection/server"
 	"github.com/pavanvanish/zeraxis/engines/detection/state"
+	zctx "github.com/pavanvanish/zeraxis/engines/detection/context"
 	"github.com/pavanvanish/zeraxis/pkg/events"
 )
 
 func main() {
-	slog.Info("Starting Detection Engine (Stage 2B - Temporal Correlation)")
+	slog.Info("Starting Detection Engine (Stage 2A + 2B + 2C)")
 
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
@@ -44,80 +45,44 @@ func main() {
 	apiServer := server.New(db)
 	apiServer.Start()
 
+	resolver := zctx.NewResolver(db)
+
 	rules := []models.Rule{
+		{
+			RuleID: "rule-vuln-exec", RuleVersion: 1, Name: "Vulnerable Package Execution", Severity: "HIGH", Confidence: "MEDIUM", Enabled: true,
+			RequiredEventTypes: []string{"PROCESS_EXECUTION"},
+			Conditions: `has(supply_chain.match) && (supply_chain.match.strength == "STRONG" || supply_chain.match.strength == "MEDIUM")`,
+			GroupByFields: []string{"asset_id", "image_digest"},
+		},
+		{
+			RuleID: "rule-vuln-write", RuleVersion: 1, Name: "Vulnerable Package File Write", Severity: "HIGH", Confidence: "MEDIUM", Enabled: true,
+			RequiredEventTypes: []string{"FILE_ACTIVITY"},
+			Conditions: `event.metadata.operation == "WRITE" && has(supply_chain.match) && supply_chain.match.strength == "STRONG"`,
+			GroupByFields: []string{"asset_id", "image_digest"},
+		},
+		{
+			RuleID: "rule-policy-block-exec", RuleVersion: 1, Name: "Blocked Image Execution", Severity: "CRITICAL", Confidence: "HIGH", Enabled: true,
+			RequiredEventTypes: []string{"PROCESS_EXECUTION"},
+			Conditions: `has(supply_chain.policy) && supply_chain.policy.result == "BLOCK"`,
+			GroupByFields: []string{"asset_id", "image_digest"},
+		},
 		{
 			RuleID: "rule-download-execute", RuleVersion: 1, Name: "Download and Execute", Severity: "CRITICAL", Confidence: "HIGH", Enabled: true,
 			TimeWindow: 10 * time.Second,
 			Correlation: models.Correlation{Fields: []string{"asset_id", "container_id"}},
 			Sequence: []models.SequenceStep{
-				{
-					Name: "network", EventType: "NETWORK_CONNECTION",
-					Condition: `event.metadata.direction == "egress" && !event.metadata.destination_ip.startsWith("10.")`,
-				},
-				{
-					Name: "download", EventType: "FILE_ACTIVITY",
-					Condition: `event.metadata.operation == "WRITE" && event.metadata.path.startsWith("/tmp/")`,
-				},
-				{
-					Name: "execute", EventType: "PROCESS_EXECUTION",
-					Condition: `has(sequence[1].metadata.path) && has(event.metadata.executable) && event.metadata.executable == sequence[1].metadata.path`,
-				},
+				{Name: "network", EventType: "NETWORK_CONNECTION", Condition: `event.metadata.direction == "egress" && !event.metadata.destination_ip.startsWith("10.")`},
+				{Name: "download", EventType: "FILE_ACTIVITY", Condition: `event.metadata.operation == "WRITE" && event.metadata.path.startsWith("/tmp/")`},
+				{Name: "execute", EventType: "PROCESS_EXECUTION", Condition: `has(sequence[1].metadata.path) && has(event.metadata.executable) && event.metadata.executable == sequence[1].metadata.path`},
 			},
 		},
 		{
-			RuleID: "rule-shell-external-net", RuleVersion: 1, Name: "Shell External Network Connection", Severity: "CRITICAL", Confidence: "HIGH", Enabled: true,
-			TimeWindow: 5 * time.Second,
-			Correlation: models.Correlation{Fields: []string{"asset_id"}},
+			RuleID: "rule-vuln-net", RuleVersion: 1, Name: "Vulnerability Network Exposure", Severity: "CRITICAL", Confidence: "HIGH", Enabled: true,
+			TimeWindow: 10 * time.Second,
+			Correlation: models.Correlation{Fields: []string{"asset_id", "container_id"}},
 			Sequence: []models.SequenceStep{
-				{
-					Name: "shell", EventType: "PROCESS_EXECUTION",
-					Condition: `has(event.metadata.process) && event.metadata.process in ["sh", "bash", "ash"]`,
-				},
-				{
-					Name: "network", EventType: "NETWORK_CONNECTION",
-					Condition: `has(event.metadata.process) && has(sequence[0].metadata.process) && event.metadata.process == sequence[0].metadata.process && event.metadata.direction == "egress"`,
-				},
-			},
-		},
-		{
-			RuleID: "rule-sensitive-file-execute", RuleVersion: 1, Name: "Sensitive File Mod Then Execute", Severity: "CRITICAL", Confidence: "HIGH", Enabled: true,
-			TimeWindow: 60 * time.Second,
-			Correlation: models.Correlation{Fields: []string{"asset_id"}},
-			Sequence: []models.SequenceStep{
-				{
-					Name: "write", EventType: "FILE_ACTIVITY",
-					Condition: `event.metadata.operation == "WRITE" && event.metadata.path.startsWith("/etc/")`,
-				},
-				{
-					Name: "execute", EventType: "PROCESS_EXECUTION",
-					Condition: `true`,
-				},
-			},
-		},
-		{
-			RuleID: "rule-unexpected-process-net", RuleVersion: 1, Name: "Unexpected Process External Net", Severity: "HIGH", Confidence: "HIGH", Enabled: true,
-			TimeWindow: 5 * time.Second,
-			Correlation: models.Correlation{Fields: []string{"asset_id"}},
-			Sequence: []models.SequenceStep{
-				{
-					Name: "process", EventType: "PROCESS_EXECUTION",
-					Condition: `has(event.metadata.process) && !(event.metadata.process in ["nginx", "postgres", "node", "java", "python"])`,
-				},
-				{
-					Name: "network", EventType: "NETWORK_CONNECTION",
-					Condition: `has(event.metadata.process) && has(sequence[0].metadata.process) && event.metadata.process == sequence[0].metadata.process && event.metadata.direction == "egress"`,
-				},
-			},
-		},
-		{
-			RuleID: "rule-multi-weak-signals", RuleVersion: 1, Name: "Multiple Weak Signals", Severity: "CRITICAL", Confidence: "HIGH", Enabled: true,
-			TimeWindow: 30 * time.Second,
-			Correlation: models.Correlation{Fields: []string{"asset_id"}},
-			Sequence: []models.SequenceStep{
-				{Name: "step1", EventType: "FILE_ACTIVITY", Condition: `event.metadata.operation == "WRITE"`},
-				{Name: "step2", EventType: "FILE_ACTIVITY", Condition: `event.metadata.operation == "WRITE" && has(sequence[0].metadata.path) && event.metadata.path != sequence[0].metadata.path`},
-				{Name: "step3", EventType: "FILE_ACTIVITY", Condition: `event.metadata.operation == "WRITE" && has(sequence[1].metadata.path) && event.metadata.path != sequence[1].metadata.path`},
-				{Name: "step4", EventType: "PROCESS_EXECUTION", Condition: `true`},
+				{Name: "exec", EventType: "PROCESS_EXECUTION", Condition: `has(supply_chain.match) && supply_chain.match.strength == "STRONG"`},
+				{Name: "net", EventType: "NETWORK_CONNECTION", Condition: `has(event.metadata.process) && has(sequence[0].metadata.process) && event.metadata.process == sequence[0].metadata.process && event.metadata.direction == "egress"`},
 			},
 		},
 	}
@@ -154,15 +119,55 @@ func main() {
 		}
 		processedEvents[evt.EventID] = true
 		if len(processedEvents) > 5000 {
-			processedEvents = make(map[string]bool) // naive LRU eviction
+			processedEvents = make(map[string]bool)
 		}
 
-		matches, _ := engine.EvaluateStateless(evt)
-		processMatches(matches, []events.Event{evt}, repo, nc)
+		ctxData := map[string]interface{}{"unknown": true}
+		
+		if evt.ImageDigest != "" {
+			imgCtx := resolver.GetContext(context.Background(), evt.ImageDigest)
+			if !imgCtx.Unknown {
+				ctxData["unknown"] = false
+				ctxData["policy"] = map[string]interface{}{
+					"result":         imgCtx.PolicyResult,
+					"critical_count": imgCtx.PolicyCritical,
+				}
+				
+				executable := ""
+				var raw map[string]interface{}
+				if json.Unmarshal(evt.Metadata, &raw) == nil {
+					if ex, ok := raw["executable"].(string); ok {
+						executable = ex
+					} else if p, ok := raw["process"].(string); ok {
+						executable = p
+					}
+				}
 
-		completedSeqs := stateMgr.Receive(evt)
+				if executable != "" {
+					matchResult := resolver.MatchProcessToVulnerabilities(imgCtx, executable)
+					ctxData["match"] = map[string]interface{}{
+						"strength":    string(matchResult.Strength),
+						"explanation": matchResult.Explanation,
+					}
+					var vulns []map[string]interface{}
+					for _, v := range matchResult.Vulnerabilities {
+						vulns = append(vulns, map[string]interface{}{
+							"cve":      v.Identifier,
+							"severity": v.Severity,
+							"package":  v.PackageName,
+						})
+					}
+					ctxData["match"].(map[string]interface{})["vulnerabilities"] = vulns
+				}
+			}
+		}
+
+		matches, _ := engine.EvaluateStateless(evt, ctxData)
+		processMatches(matches, []events.Event{evt}, repo, nc, ctxData)
+
+		completedSeqs := stateMgr.Receive(evt, ctxData)
 		for _, seq := range completedSeqs {
-			processMatches([]models.Rule{seq.Rule}, seq.Matched, repo, nc)
+			processMatches([]models.Rule{seq.Rule}, seq.Matched, repo, nc, ctxData)
 		}
 	})
 
@@ -172,13 +177,13 @@ func main() {
 	}
 	defer sub.Unsubscribe()
 
-	slog.Info("Detection engine running with Temporal Correlation. Waiting for events...")
+	slog.Info("Detection engine running with Stage 2C Contextual Correlation. Waiting for events...")
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	<-sig
 }
 
-func processMatches(matches []models.Rule, evts []events.Event, repo *repository.Repository, nc *nats.Conn) {
+func processMatches(matches []models.Rule, evts []events.Event, repo *repository.Repository, nc *nats.Conn, scContext map[string]interface{}) {
 	for _, r := range matches {
 		if len(evts) == 0 {
 			continue
@@ -213,7 +218,16 @@ func processMatches(matches []models.Rule, evts []events.Event, repo *repository
 			mB, _ := json.Marshal(e.Metadata)
 			evidence = append(evidence, string(mB))
 		}
-		evidenceStr := "[" + strings.Join(evidence, ",") + "]"
+		
+		evidenceObj := map[string]interface{}{
+			"events": evidence,
+		}
+		if scContext != nil && scContext["unknown"] == false {
+			evidenceObj["supply_chain_context"] = scContext
+		}
+		
+		evidenceB, _ := json.Marshal(evidenceObj)
+		evidenceStr := string(evidenceB)
 
 		f := models.Finding{
 			Fingerprint: fp,
@@ -253,6 +267,6 @@ func processMatches(matches []models.Rule, evts []events.Event, repo *repository
 		b, _ = json.Marshal(fe)
 		nc.Publish("zeraxis.events.detection.finding."+strings.ToLower(fe.Status), b)
 		
-		slog.Info("Temporal Finding recorded", "rule_id", r.RuleID, "finding_id", fid, "events", len(evts))
+		slog.Info("Finding recorded", "rule_id", r.RuleID, "finding_id", fid, "events", len(evts))
 	}
 }

@@ -18,8 +18,8 @@ type CompiledStep struct {
 
 type CompiledRule struct {
 	Rule    models.Rule
-	Program cel.Program    // For Stage 2A stateless rules
-	Steps   []CompiledStep // For Stage 2B temporal sequences
+	Program cel.Program
+	Steps   []CompiledStep
 }
 
 type Engine struct {
@@ -32,6 +32,7 @@ func NewEngine(rules []models.Rule) (*Engine, error) {
 		cel.Declarations(
 			decls.NewVar("event", decls.NewMapType(decls.String, decls.Dyn)),
 			decls.NewVar("sequence", decls.NewListType(decls.NewMapType(decls.String, decls.Dyn))),
+			decls.NewVar("supply_chain", decls.NewMapType(decls.String, decls.Dyn)),
 		),
 	)
 	if err != nil {
@@ -50,16 +51,13 @@ func NewEngine(rules []models.Rule) (*Engine, error) {
 			for _, step := range r.Sequence {
 				ast, iss := env.Compile(step.Condition)
 				if iss.Err() != nil {
-					return nil, fmt.Errorf("failed to compile temporal step %s in rule %s: %w", step.Name, r.RuleID, iss.Err())
+					return nil, fmt.Errorf("failed to compile step %s in rule %s: %w", step.Name, r.RuleID, iss.Err())
 				}
 				prg, err := env.Program(ast)
 				if err != nil {
-					return nil, fmt.Errorf("failed to create program for step %s: %w", step.Name, err)
+					return nil, err
 				}
-				cr.Steps = append(cr.Steps, CompiledStep{
-					Step:    step,
-					Program: prg,
-				})
+				cr.Steps = append(cr.Steps, CompiledStep{Step: step, Program: prg})
 			}
 		} else {
 			ast, iss := env.Compile(r.Conditions)
@@ -68,7 +66,7 @@ func NewEngine(rules []models.Rule) (*Engine, error) {
 			}
 			prg, err := env.Program(ast)
 			if err != nil {
-				return nil, fmt.Errorf("failed to create program for rule %s: %w", r.RuleID, err)
+				return nil, err
 			}
 			cr.Program = prg
 		}
@@ -76,10 +74,7 @@ func NewEngine(rules []models.Rule) (*Engine, error) {
 		compiled = append(compiled, cr)
 	}
 
-	return &Engine{
-		env:   env,
-		rules: compiled,
-	}, nil
+	return &Engine{env: env, rules: compiled}, nil
 }
 
 func EventToMap(evt events.Event) (map[string]interface{}, error) {
@@ -94,15 +89,20 @@ func EventToMap(evt events.Event) (map[string]interface{}, error) {
 	return eventMap, nil
 }
 
-func (e *Engine) EvaluateStateless(evt events.Event) ([]models.Rule, error) {
+func (e *Engine) EvaluateStateless(evt events.Event, scContext map[string]interface{}) ([]models.Rule, error) {
 	eventMap, err := EventToMap(evt)
 	if err != nil {
 		return nil, err
 	}
 
+	if scContext == nil {
+		scContext = map[string]interface{}{"unknown": true}
+	}
+
 	celInput := map[string]interface{}{
-		"event":    eventMap,
-		"sequence": []map[string]interface{}{},
+		"event":        eventMap,
+		"sequence":     []map[string]interface{}{},
+		"supply_chain": scContext,
 	}
 
 	var matches []models.Rule
@@ -111,10 +111,9 @@ func (e *Engine) EvaluateStateless(evt events.Event) ([]models.Rule, error) {
 		if len(cr.Steps) > 0 {
 			continue
 		}
-		
 		typeMatches := false
 		for _, t := range cr.Rule.RequiredEventTypes {
-			if t == evt.EventType {
+			if t == evt.EventType || t == "*" {
 				typeMatches = true
 				break
 			}
@@ -136,7 +135,7 @@ func (e *Engine) EvaluateStateless(evt events.Event) ([]models.Rule, error) {
 	return matches, nil
 }
 
-func (e *Engine) EvaluateTemporalStep(ruleID string, stepIndex int, evt events.Event, sequence []events.Event) (bool, error) {
+func (e *Engine) EvaluateTemporalStep(ruleID string, stepIndex int, evt events.Event, sequence []events.Event, scContext map[string]interface{}) (bool, error) {
 	var cr *CompiledRule
 	for _, r := range e.rules {
 		if r.Rule.RuleID == ruleID {
@@ -149,7 +148,7 @@ func (e *Engine) EvaluateTemporalStep(ruleID string, stepIndex int, evt events.E
 	}
 
 	step := cr.Steps[stepIndex]
-	if evt.EventType != step.Step.EventType {
+	if step.Step.EventType != "*" && evt.EventType != step.Step.EventType {
 		return false, nil
 	}
 
@@ -167,9 +166,14 @@ func (e *Engine) EvaluateTemporalStep(ruleID string, stepIndex int, evt events.E
 		seqMaps[i] = m
 	}
 
+	if scContext == nil {
+		scContext = map[string]interface{}{"unknown": true}
+	}
+
 	celInput := map[string]interface{}{
-		"event":    eventMap,
-		"sequence": seqMaps,
+		"event":        eventMap,
+		"sequence":     seqMaps,
+		"supply_chain": scContext,
 	}
 
 	out, _, err := step.Program.Eval(celInput)
