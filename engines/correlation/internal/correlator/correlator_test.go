@@ -10,7 +10,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"math/rand"
 	"os"
 	"sync"
 	"testing"
@@ -511,31 +510,40 @@ func TestConcurrentFindingFlood(t *testing.T) {
 	repo := testRepo(t)
 	c := newCorr(repo)
 
+	// Fire 100 concurrent findings for the same asset exact same time
+	assetID := uuid.New().String()
+	defer cleanup(t, repo.DB(), assetID)
+
 	var wg sync.WaitGroup
-	assets := make([]string, 20)
-	for i := range assets {
-		assets[i] = uuid.New().String()
+	startChan := make(chan struct{})
+
+	for j := 0; j < 100; j++ {
 		wg.Add(1)
-		go func(assetID string) {
+		go func(idx int) {
 			defer wg.Done()
-			for j := 0; j < 30; j++ {
-				c.HandleFinding(context.Background(), makeFinding(assetID, "", severityRand()))
-				time.Sleep(time.Duration(rand.Intn(3)) * time.Millisecond)
-			}
-		}(assets[i])
+			f := makeFinding(assetID, "sha256:concurrent", "HIGH")
+			<-startChan // wait for synchronized start
+			c.HandleFinding(context.Background(), f)
+		}(j)
 	}
+	
+	close(startChan) // FIRE ALL AT ONCE
 	wg.Wait()
-	time.Sleep(300 * time.Millisecond)
+	
+	time.Sleep(200 * time.Millisecond)
 
-	for _, a := range assets {
-		if n := countIncidents(t, repo.DB(), a, ""); n < 1 {
-			t.Errorf("concurrent flood: asset %s expected ≥1 incident", a)
-		}
-		cleanup(t, repo.DB(), a)
+	n := countIncidents(t, repo.DB(), assetID, "sha256:concurrent")
+	if n != 1 {
+		t.Errorf("expected EXACTLY 1 incident despite 100 concurrent attempts, got %d", n)
 	}
-}
-
-func severityRand() string {
-	s := []string{"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
-	return s[rand.Intn(len(s))]
+	
+	var findingsCount int
+	err := repo.DB().QueryRowContext(context.Background(), "SELECT finding_count FROM incidents WHERE asset_id = $1", assetID).Scan(&findingsCount)
+	if err != nil {
+		t.Fatalf("could not count findings: %v", err)
+	}
+	
+	if findingsCount != 100 {
+		t.Errorf("expected EXACTLY 100 finding links in the incident, got %d", findingsCount)
+	}
 }

@@ -49,6 +49,30 @@ func main() {
 
 	rules := []models.Rule{
 		{
+			RuleID: "rule-pkg-mgr-exec", RuleVersion: 1, Name: "PACKAGE_MANAGER_EXECUTION", Severity: "MEDIUM", Confidence: "HIGH", Enabled: true,
+			RequiredEventTypes: []string{"PROCESS_EXECUTION"},
+			Conditions: `has(event.metadata.process) && event.metadata.process in ["apt", "apt-get", "apk", "yum", "dnf", "rpm", "dpkg"]`,
+			GroupByFields: []string{"asset_id", "container_id", "image_digest"},
+		},
+		{
+			RuleID: "rule-unexpected-shell", RuleVersion: 1, Name: "UNEXPECTED_SHELL", Severity: "HIGH", Confidence: "HIGH", Enabled: true,
+			RequiredEventTypes: []string{"PROCESS_EXECUTION"},
+			Conditions: `has(event.metadata.process) && event.metadata.process in ["sh", "bash", "ash", "zsh"]`,
+			GroupByFields: []string{"asset_id", "container_id", "image_digest"},
+		},
+		{
+			RuleID: "rule-sensitive-file-write", RuleVersion: 1, Name: "SENSITIVE_FILE_WRITE", Severity: "HIGH", Confidence: "HIGH", Enabled: true,
+			RequiredEventTypes: []string{"FILE_ACTIVITY"},
+			Conditions: `has(event.metadata.operation) && event.metadata.operation == "WRITE" && has(event.metadata.path) && (event.metadata.path.startsWith("/etc/") || event.metadata.path.startsWith("/var/run/"))`,
+			GroupByFields: []string{"asset_id", "container_id", "image_digest"},
+		},
+		{
+			RuleID: "rule-writable-dir-exec", RuleVersion: 1, Name: "WRITABLE_DIRECTORY_EXECUTION", Severity: "HIGH", Confidence: "HIGH", Enabled: true,
+			RequiredEventTypes: []string{"PROCESS_EXECUTION"},
+			Conditions: `has(event.metadata.path) && (event.metadata.path.startsWith("/tmp/") || event.metadata.path.startsWith("/dev/shm/"))`,
+			GroupByFields: []string{"asset_id", "container_id", "image_digest"},
+		},
+		{
 			RuleID: "rule-vuln-exec", RuleVersion: 1, Name: "Vulnerable Package Execution", Severity: "HIGH", Confidence: "MEDIUM", Enabled: true,
 			RequiredEventTypes: []string{"PROCESS_EXECUTION"},
 			Conditions: `has(supply_chain.match) && (supply_chain.match.strength == "STRONG" || supply_chain.match.strength == "MEDIUM")`,

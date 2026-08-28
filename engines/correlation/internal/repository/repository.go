@@ -120,7 +120,7 @@ func (r *Repository) GetIncidentByID(ctx context.Context, id string) (*models.In
 		       first_seen, last_seen, coalesce(resolved_at, '0001-01-01'::timestamptz),
 		       created_at, updated_at
 		FROM incidents
-		WHERE incident_id = $1
+		WHERE incident_id = $1$1
 	`, id)
 
 	inc := &models.Incident{}
@@ -200,7 +200,7 @@ func (r *Repository) GetIncidentFindings(ctx context.Context, incidentID string)
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT incident_id, finding_id, linked_at
 		FROM incident_findings
-		WHERE incident_id = $1
+		WHERE incident_id = $1$1
 		ORDER BY linked_at ASC
 	`, incidentID)
 	if err != nil {
@@ -220,36 +220,56 @@ func (r *Repository) GetIncidentFindings(ctx context.Context, incidentID string)
 }
 
 // CreateIncidentWithFinding atomically creates an incident and links the first finding.
-// Returns the created incident.
+// Implements race-safe upsert to handle concurrent finding correlation.
 func (r *Repository) CreateIncidentWithFinding(ctx context.Context, inc *models.Incident, findingID string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer tx.Rollback() //nolint:errcheck
+	defer tx.Rollback()
 
-	_, err = tx.ExecContext(ctx, `
+	var actualIncidentID string
+	err = tx.QueryRowContext(ctx, `
 		INSERT INTO incidents (
 			incident_id, fingerprint, status, asset_id, container_id, image_digest,
 			severity, finding_count, first_seen, last_seen, created_at, updated_at
 		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW(),NOW())
+		ON CONFLICT (fingerprint) DO UPDATE SET 
+			last_seen = GREATEST(incidents.last_seen, EXCLUDED.last_seen),
+			updated_at = NOW()
+		RETURNING incident_id
 	`,
 		inc.IncidentID, inc.Fingerprint, string(inc.Status),
 		nullStr(inc.AssetID), nullStr(inc.ContainerID), nullStr(inc.ImageDigest),
 		inc.Severity, 1,
 		inc.FirstSeen, inc.LastSeen,
-	)
+	).Scan(&actualIncidentID)
+	
 	if err != nil {
-		return fmt.Errorf("insert incident: %w", err)
+		return fmt.Errorf("insert/upsert incident: %w", err)
 	}
 
-	_, err = tx.ExecContext(ctx, `
+	inc.IncidentID = actualIncidentID
+
+	res, err := tx.ExecContext(ctx, `
 		INSERT INTO incident_findings (incident_id, finding_id)
 		VALUES ($1, $2)
 		ON CONFLICT DO NOTHING
 	`, inc.IncidentID, findingID)
 	if err != nil {
 		return fmt.Errorf("link finding: %w", err)
+	}
+
+	rowsAffected, _ := res.RowsAffected()
+	if rowsAffected > 0 {
+		_, err = tx.ExecContext(ctx, `
+			UPDATE incidents 
+			SET finding_count = (SELECT count(*) FROM incident_findings WHERE incident_id = $1)
+			WHERE incident_id = $1
+		`, inc.IncidentID)
+		if err != nil {
+			return fmt.Errorf("update finding count: %w", err)
+		}
 	}
 
 	return tx.Commit()
