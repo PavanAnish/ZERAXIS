@@ -16,6 +16,17 @@ func TestNoForbiddenExecution(t *testing.T) {
 		"docker exec",
 		"ContainerExecCreate",
 		"ContainerExecStart",
+		"ContainerCreate",
+		"ContainerRemove",
+		"ContainerRename",
+		"ContainerUpdate",
+		"ImageBuild",
+		"ImagePull",
+		"ImagePush",
+		"VolumeCreate",
+		"VolumeRemove",
+		"NetworkCreate",
+		"NetworkRemove",
 	}
 
 	err := filepath.Walk("./", func(path string, info os.FileInfo, err error) error {

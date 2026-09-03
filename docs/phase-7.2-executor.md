@@ -14,4 +14,7 @@ The Executor Engine is a standalone, isolated microservice responsible for trans
 Only typed operations: `ContainerStop` and `NetworkDisconnect`.
 
 ## Isolation
-The Executor is the ONLY ZERAXIS component with access to `/var/run/docker.sock`. All other engines (Discovery, Supply-Chain, Runtime, Detection, Correlation) operate entirely unprivileged without socket access.
+The Executor is the ONLY ZERAXIS component with MUTATION-capable access to `/var/run/docker.sock`. Phase 2 Discovery has `ro` (read-only) socket access for inventory building, preserving its documented behavior.
+
+## Execution User Privilege
+The Executor currently runs as `root` inside its alpine container because accessing a bind-mounted `/var/run/docker.sock` from a host requires the container user's GID to perfectly align with the host's `docker` group GID (which varies across platforms e.g. MacOS Docker Desktop vs Ubuntu vs Amazon Linux). To maintain lab portability without introducing complex entrypoint GID-mapping scripts, root is retained inside the container namespace, but the container runs with default capabilities (no `privileged: true`, no added CAPS).
