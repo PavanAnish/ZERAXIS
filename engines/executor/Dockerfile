@@ -1,7 +1,7 @@
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY . .
-RUN go build -o executor cmd/executor/main.go
+RUN cd engines/executor && go build -o /app/executor cmd/executor/main.go
 
 FROM alpine:3.18
 # Needs to access docker socket, which typically requires root or docker group.

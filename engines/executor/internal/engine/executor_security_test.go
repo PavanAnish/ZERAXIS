@@ -212,3 +212,64 @@ func testApproveAndPublish(ctx context.Context, db *sql.DB, recommendationID, ap
 	}
 	return execID, tx.Commit()
 }
+
+func TestConcurrency_DuplicateAuthorization(t *testing.T) {
+	db := setupDB(t)
+	defer db.Close()
+	ctx := context.Background()
+
+	incID := uuid.New().String()
+	if _, err := db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, risk_level, finding_count, severity, first_seen, last_seen) VALUES ($1, $2, 'OPEN', 'CRITICAL', 1, 'CRITICAL', NOW(), NOW())`, incID, incID); err != nil {
+		t.Fatalf("insert incident: %v", err)
+	}
+
+	assetID := uuid.New().String()
+	containerID := uuid.New().String()
+	recID := uuid.New().String()
+	if _, err := db.Exec(`INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, priority, confidence, reason, evidence, model_version, status, target_asset_id, target_container_id, target_image_digest) VALUES ($1, $2, $3, 'STOP_CONTAINER', 'CRITICAL', 95, 'Test', '{}', '1.0', 'APPROVED', $4, $5, $6)`,
+		recID, incID, recID, assetID, containerID, realDigest); err != nil {
+		t.Fatalf("insert recommendation: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO discovery_assets (asset_id, name, container_id, image, status) VALUES ($1, $1, $2, 'img', 'running')`, assetID, containerID); err != nil {
+		t.Fatalf("insert discovery_asset: %v", err)
+	}
+
+	execID := uuid.New().String()
+	if _, err := db.Exec(`INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status) VALUES ($1, $2, 'user-1', 'APPROVED')`, execID, recID); err != nil {
+		t.Fatalf("insert authorization: %v", err)
+	}
+
+	mockCli := docker.NewMockClient(realDigest, "net1")
+	executor := NewExecutor(db, mockCli, nil)
+
+	// Launch multiple concurrent workers trying to execute the same ID
+	workers := 5
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			errs <- executor.Execute(ctx, execID)
+		}()
+	}
+
+	successCount := 0
+	for i := 0; i < workers; i++ {
+		err := <-errs
+		if err == nil {
+			successCount++
+		} else if !strings.Contains(err.Error(), "authorization revoked, expired, or already executed") && !strings.Contains(err.Error(), "could not obtain lock") {
+			t.Errorf("unexpected error from worker: %v", err)
+		}
+	}
+
+	if successCount != 1 {
+		t.Errorf("expected exactly 1 worker to succeed, got %d", successCount)
+	}
+
+	var resultsCount int
+	if err := db.QueryRow("SELECT COUNT(*) FROM execution_results WHERE execution_id = $1", execID).Scan(&resultsCount); err != nil {
+		t.Fatalf("count results: %v", err)
+	}
+	if resultsCount != 1 {
+		t.Errorf("expected exactly 1 execution_result row, got %d", resultsCount)
+	}
+}

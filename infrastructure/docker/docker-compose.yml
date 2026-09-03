@@ -24,6 +24,7 @@ services:
     image: nats:2.10-alpine
     command: ["-m", "8222"] # Optional monitoring port
     ports:
+      - "4222:4222" # Client port for testing tools
       - "8222:8222" # Monitor UI exposed for debugging only
     networks:
       - zeraxis-lab
@@ -110,8 +111,6 @@ services:
       - API_PORT=8090
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    volumes:
-      
     depends_on:
       postgres:
         condition: service_healthy

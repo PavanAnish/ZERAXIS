@@ -42,7 +42,7 @@ func TestIntegration_AuthoritativeTargetPopulation(t *testing.T) {
 		UpdatedAt:   time.Now(),
 	}
 
-	err = repo.CreateIncident(ctx, inc)
+	err = repo.CreateIncidentWithFinding(ctx, inc, "finding-123")
 	if err != nil {
 		t.Fatalf("Failed to create incident: %v", err)
 	}
