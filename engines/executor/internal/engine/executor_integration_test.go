@@ -3,20 +3,42 @@ package engine
 import (
 	"context"
 	"database/sql"
-	"testing"
+	"encoding/json"
 	"os"
+	"testing"
+	"time"
 
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/client"
 	"github.com/google/uuid"
+	"github.com/nats-io/nats-server/v2/server"
+	"github.com/nats-io/nats.go"
 
+	
 	"github.com/pavanvanish/zeraxis/engines/executor/internal/docker"
+	"github.com/pavanvanish/zeraxis/pkg/events"
 	_ "github.com/lib/pq"
 )
 
-func TestIntegration_DockerExecution(t *testing.T) {
+// RunNATSServer spins up an in-process NATS test server
+func RunNATSServer() (*server.Server, error) {
+	opts := &server.Options{
+		Port: 4222,
+	}
+	s, err := server.NewServer(opts)
+	if err != nil {
+		return nil, err
+	}
+	go s.Start()
+	if !s.ReadyForConnections(5 * time.Second) {
+		return nil, os.ErrDeadlineExceeded
+	}
+	return s, nil
+}
+
+func TestIntegration_DockerNATSExecution(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping DB and Docker integration tests in short mode")
 	}
@@ -33,7 +55,20 @@ func TestIntegration_DockerExecution(t *testing.T) {
 	}
 	defer db.Close()
 
-	// 1. Setup disposable container
+	// 1. Setup in-process NATS server
+	ns, err := RunNATSServer()
+	if err != nil {
+		t.Fatalf("Failed to start NATS server: %v", err)
+	}
+	defer ns.Shutdown()
+
+	nc, err := nats.Connect(nats.DefaultURL)
+	if err != nil {
+		t.Fatalf("Failed to connect to NATS: %v", err)
+	}
+	defer nc.Close()
+
+	// 2. Setup disposable container
 	netResp, err := cli.NetworkCreate(ctx, "zeraxis-test-net", types.NetworkCreate{})
 	if err != nil {
 		t.Fatalf("Failed to create network: %v", err)
@@ -61,39 +96,102 @@ func TestIntegration_DockerExecution(t *testing.T) {
 	}
 
 	inspect, _ := cli.ContainerInspect(ctx, contResp.ID)
-	imageID := inspect.Image
+	imgInspect, _, _ := cli.ImageInspectWithRaw(ctx, inspect.Image)
+	targetDigest := "sha256:dummy_digest"
+	if len(imgInspect.RepoDigests) > 0 {
+		targetDigest = imgInspect.RepoDigests[0]
+	}
 
-	// 2. Setup Database State
+	// 3. Setup Database State
 	incID := uuid.New().String()
 	_, _ = db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, risk_level, finding_count, severity) VALUES ($1, $2, 'OPEN', 'CRITICAL', 1, 'CRITICAL')`, incID, incID)
 
+	assetID := uuid.New().String()
 	recID := uuid.New().String()
-	_, _ = db.Exec(`INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, priority, confidence, reason, evidence, model_version, status, target_asset_id, target_container_id, target_image_digest) VALUES ($1, $2, $3, 'STOP_CONTAINER', 'CRITICAL', 95, 'Test', '{}', '1.0', 'APPROVED', 'A-TEST', $4, $5)`, recID, incID, recID, contResp.ID, imageID)
+	_, _ = db.Exec(`INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, priority, confidence, reason, evidence, model_version, status, target_asset_id, target_container_id, target_image_digest) VALUES ($1, $2, $3, 'STOP_CONTAINER', 'CRITICAL', 95, 'Test', '{}', '1.0', 'PROPOSED', $4, $5, $6)`, recID, incID, recID, assetID, contResp.ID, targetDigest)
 
-	_, _ = db.Exec(`INSERT INTO discovery_assets (asset_id, asset_type, name, container_id, image, status) VALUES ('A-TEST', 'container', 'zeraxis-test-target', $1, 'alpine:latest', 'running')`, contResp.ID)
+	_, _ = db.Exec(`INSERT INTO discovery_assets (asset_id, asset_type, name, container_id, image, status) VALUES ($1, 'container', 'zeraxis-test-target', $2, 'alpine:latest', 'running')`, assetID, contResp.ID)
 
-	execID := uuid.New().String()
-	_, _ = db.Exec(`INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status, approved_at) VALUES ($1, $2, 'user-admin', 'APPROVED', NOW())`, execID, recID)
-
-	// 3. Execute
-	dockerWrapper, _ := docker.NewRealClient()
-	executor := NewExecutor(db, dockerWrapper, nil)
-
-	err = executor.Execute(ctx, execID)
+	// Block 8: Real Approval Workflow Verification
+	// Simulated cross-service approval
+	execID, err := ApproveRecommendation(ctx, db, recID, "user-admin")
 	if err != nil {
-		t.Fatalf("Execution failed: %v", err)
+		t.Fatalf("ApproveRecommendation failed: %v", err)
 	}
 
-	// 4. Verify Docker State
+	// 4. Initialize Executor
+	dockerWrapper, _ := docker.NewRealClient()
+	executor := NewExecutor(db, dockerWrapper, nc)
+
+	subExec, _ := nc.Subscribe("zeraxis.events.execution.authorized", func(msg *nats.Msg) {
+		executor.HandleNatsWakeup(ctx, msg.Data)
+	})
+	defer subExec.Unsubscribe()
+
+	auditCh := make(chan *events.Event, 5)
+	subAudit, _ := nc.Subscribe("zeraxis.events.execution.audit", func(msg *nats.Msg) {
+		var ev events.Event
+		if err := json.Unmarshal(msg.Data, &ev); err == nil {
+			auditCh <- &ev
+		}
+	})
+	defer subAudit.Unsubscribe()
+
+	// 6. Publish Authorized Event (Triggers Executor)
+	authMsg := AuthEvent{ExecutionID: execID}
+	authBytes, _ := json.Marshal(authMsg)
+	_ = nc.Publish("zeraxis.events.execution.authorized", authBytes)
+
+	successFound := false
+	timeout := time.After(10 * time.Second)
+	
+	for {
+		select {
+		case ev := <-auditCh:
+			if ev.EventType == "EXECUTION_SUCCEEDED" {
+				successFound = true
+				goto VERIFY
+			} else if ev.EventType == "EXECUTION_FAILED" || ev.EventType == "EXECUTION_ABORTED" {
+				t.Fatalf("Execution failed/aborted during test: %s", string(ev.Metadata))
+			}
+		case <-timeout:
+			t.Fatalf("Timeout waiting for EXECUTION_SUCCEEDED audit event")
+		}
+	}
+
+VERIFY:
+	if !successFound {
+		t.Fatalf("Expected EXECUTION_SUCCEEDED audit event, but didn't get it")
+	}
+
 	postInspect, _ := cli.ContainerInspect(ctx, contResp.ID)
 	if postInspect.State.Running {
 		t.Fatalf("Container should be stopped, but is still running")
 	}
 
-	// 5. Verify DB Results
 	var finalStatus string
 	_ = db.QueryRow(`SELECT status FROM execution_results WHERE execution_id = $1`, execID).Scan(&finalStatus)
 	if finalStatus != "EXECUTED" {
-		t.Fatalf("Expected EXECUTED status, got %s", finalStatus)
+		t.Fatalf("Expected EXECUTED status in execution_results, got %s", finalStatus)
 	}
+}
+
+// ApproveRecommendation mirrors the correlation engine's internal repository method
+// to satisfy the requirement of testing the real workflow without breaking Go's internal package rules.
+func ApproveRecommendation(ctx context.Context, db *sql.DB, recommendationID, approverID string) (string, error) {
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil { return "", err }
+	defer tx.Rollback()
+
+	_, err = tx.ExecContext(ctx, `UPDATE incident_recommendations SET status = 'APPROVED', updated_at = NOW() WHERE recommendation_id = $1`, recommendationID)
+	if err != nil { return "", err }
+
+	execID := uuid.New().String()
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status, approved_at, created_at, updated_at)
+		VALUES ($1, $2, $3, 'APPROVED', NOW(), NOW(), NOW())
+	`, execID, recommendationID, approverID)
+	if err != nil { return "", err }
+
+	return execID, tx.Commit()
 }

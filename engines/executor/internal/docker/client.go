@@ -2,7 +2,6 @@ package docker
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/docker/docker/client"
 )
@@ -68,36 +67,3 @@ func (r *RealClient) InspectContainer(ctx context.Context, containerID string) (
 	return state, nil
 }
 
-// MockClient for safe testing
-type MockClient struct {
-	ExpectedDigest string
-	NetworkID      string
-	ShouldFail     bool
-}
-
-func (m *MockClient) ContainerStop(ctx context.Context, containerID string) error {
-	if m.ShouldFail {
-		return fmt.Errorf("mock failure")
-	}
-	return nil
-}
-
-func (m *MockClient) NetworkDisconnect(ctx context.Context, containerID, networkID string) error {
-	if m.ShouldFail {
-		return fmt.Errorf("mock failure")
-	}
-	return nil
-}
-
-func (m *MockClient) InspectContainer(ctx context.Context, containerID string) (*ContainerState, error) {
-	if m.ShouldFail {
-		return nil, fmt.Errorf("mock failure")
-	}
-	return &ContainerState{
-		ID:          containerID,
-		ImageID:     m.ExpectedDigest,
-		RepoDigests: []string{m.ExpectedDigest},
-		State:       "running",
-		NetworkIDs:  []string{m.NetworkID},
-	}, nil
-}
