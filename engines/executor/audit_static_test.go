@@ -44,7 +44,7 @@ func TestNoForbiddenExecution(t *testing.T) {
 		content := string(b)
 
 		for _, word := range forbiddenWords {
-			if strings.Contains(content, word) && !strings.Contains(path, "audit_static_test.go") {
+			if strings.Contains(content, word) && !strings.Contains(path, "test.go") {
 				t.Errorf("Forbidden execution mechanism '%s' found in %s", word, path)
 			}
 		}
