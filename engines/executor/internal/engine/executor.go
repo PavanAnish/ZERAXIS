@@ -52,7 +52,7 @@ func (e *Executor) emitAudit(eventType, details, assetID, imageDigest string) {
 
 	b, _ := json.Marshal(ev)
 	if err := e.nc.Publish("zeraxis.events.execution.audit", b); err != nil {
-		// BLOCKER 5: Never ignore NATS publish errors
+		// BLOCKER 6: Never ignore NATS publish errors
 		log.Printf("CRITICAL: Failed to publish audit event %s: %v", eventType, err)
 	}
 }
@@ -67,7 +67,10 @@ func (e *Executor) HandleNatsWakeup(ctx context.Context, payload []byte) {
 	}
 
 	e.emitAudit("EXECUTION_REQUESTED", fmt.Sprintf("Execution %s requested via NATS", ev.ExecutionID), "", "")
-	_ = e.Execute(ctx, ev.ExecutionID)
+	err := e.Execute(ctx, ev.ExecutionID)
+	if err != nil {
+		log.Printf("CRITICAL: Execution failed for execution_id %s: %v", ev.ExecutionID, err)
+	}
 }
 
 func (e *Executor) Execute(ctx context.Context, execID string) error {
@@ -78,7 +81,6 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 	}
 	defer tx.Rollback()
 
-	// 1. Lock the authorization row & validate APPROVED
 	var status, recID string
 	var approvedAt time.Time
 	err = tx.QueryRowContext(ctx, `SELECT status, recommendation_id, approved_at FROM execution_authorizations WHERE execution_id = $1 FOR UPDATE`, execID).Scan(&status, &recID, &approvedAt)
@@ -92,13 +94,11 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		return errors.New("DENY: authorization revoked, expired, or already executed")
 	}
 
-	// 2. Freshness Validation (TTL = 1 hour)
 	if time.Since(approvedAt) > 1*time.Hour {
 		e.emitAudit("EXECUTION_ABORTED", "Approval expired", "", "")
 		return errors.New("DENY: approval expired")
 	}
 
-	// 3. Fetch Recommendation and validate target
 	var action, recStatus string
 	var tAsset, tContainer, tDigest sql.NullString
 	var incidentID string
@@ -117,7 +117,6 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		return errors.New("DENY: recommendation must be APPROVED")
 	}
 
-	// 4. Incident State & Current Risk Validation
 	var incStatus, currentRiskLevel string
 	err = tx.QueryRowContext(ctx, `SELECT status, risk_level FROM incidents WHERE incident_id = $1`, incidentID).Scan(&incStatus, &currentRiskLevel)
 	if err != nil || (incStatus != "OPEN" && incStatus != "ACTIVE") {
@@ -130,46 +129,45 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		return errors.New("DENY: current risk level is insufficient for mutation")
 	}
 
-	// 5. Explicit Null-Target Checking
 	if !tAsset.Valid || tAsset.String == "" || !tContainer.Valid || tContainer.String == "" || !tDigest.Valid || tDigest.String == "" {
 		e.emitAudit("EXECUTION_ABORTED", "NULL target fields", "", "")
 		return errors.New("DENY: explicit target identity is incomplete (NULL fields detected)")
 	}
 
-	// 6. Inspect Current Container State via Docker
+	// Validate that target_image_digest is a well-formed OCI digest (sha256:<64hex>).
+	// This rejects tags, ImageIDs-stored-as-strings, and garbage before any Docker call.
+	if err := ValidateTargetDigest(tDigest.String); err != nil {
+		e.emitAudit("EXECUTION_ABORTED", "target_image_digest is not a valid OCI digest: "+err.Error(), tAsset.String, tDigest.String)
+		return fmt.Errorf("DENY: %w", err)
+	}
+
 	containerState, err := e.docker.InspectContainer(ctx, tContainer.String)
 	if err != nil {
 		e.emitAudit("EXECUTION_ABORTED", "Container missing in Docker", tAsset.String, tDigest.String)
 		return errors.New("DENY: container missing in docker")
 	}
-	
-	// Exact Container Identity Match (BLOCKER 2)
+
 	if containerState.ID != tContainer.String {
 		e.emitAudit("EXECUTION_ABORTED", "Container ID mismatch", tAsset.String, tDigest.String)
 		return errors.New("DENY: ambiguous or mismatched container ID")
 	}
 
-	// Digest Match Validation (BLOCKER 1 & 6)
+	// Strict Phase 3 OCI registry digest match.
+	// RepoDigestsContain extracts the canonical digest from each "repo@sha256:hex" entry
+	// and compares it against tDigest.String. ImageID, tags, and bare hashes cannot match.
 	if len(containerState.RepoDigests) == 0 {
-		e.emitAudit("EXECUTION_ABORTED", "Authoritative registry digest unavailable in Docker", tAsset.String, tDigest.String)
+		e.emitAudit("EXECUTION_ABORTED", "Authoritative registry digest unavailable — RepoDigests empty", tAsset.String, tDigest.String)
 		return errors.New("DENY: authoritative registry digest unavailable")
 	}
 
-	matchedDigest := false
-	for _, rd := range containerState.RepoDigests {
-		if rd == tDigest.String {
-			matchedDigest = true
-			break
-		}
-	}
-	if !matchedDigest {
-		e.emitAudit("EXECUTION_ABORTED", "Image digest mismatch against OCI registry digests", tAsset.String, tDigest.String)
-		return errors.New("DENY: image digest mismatch (stale target)")
+	if !RepoDigestsContain(containerState.RepoDigests, tDigest.String) {
+		e.emitAudit("EXECUTION_ABORTED", "Image digest mismatch: no RepoDigest canonical digest equals target", tAsset.String, tDigest.String)
+		return errors.New("DENY: image digest mismatch (target requires Phase 3 authoritative registry digest)")
 	}
 
-	// 7. Authoritative AssetID Mapping (BLOCKER 7)
+	// BLOCKER 4: Use canonical exact container identity, no LIKE
 	var authoritativeAssetID string
-	err = tx.QueryRowContext(ctx, `SELECT asset_id FROM discovery_assets WHERE container_id = $1 LIMIT 1`, tContainer.String).Scan(&authoritativeAssetID)
+	err = tx.QueryRowContext(ctx, `SELECT asset_id FROM discovery_assets WHERE container_id = $1`, tContainer.String).Scan(&authoritativeAssetID)
 	if err != nil {
 		e.emitAudit("EXECUTION_ABORTED", "Authoritative asset identity could not be resolved", tAsset.String, tDigest.String)
 		return errors.New("DENY: authoritative asset identity could not be resolved")
@@ -179,14 +177,12 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		return errors.New("DENY: asset identity mismatch")
 	}
 
-	// 8. Quarantine Network Validation
 	var selectedNetwork string
 	if action == "QUARANTINE_ASSET" {
 		authNet := os.Getenv("AUTHORIZED_QUARANTINE_NETWORK")
 		if authNet == "" {
 			return errors.New("DENY: AUTHORIZED_QUARANTINE_NETWORK not configured")
 		}
-		// Verify container is on the authorized network to be severed
 		for _, net := range containerState.NetworkIDs {
 			if net == authNet {
 				selectedNetwork = net
@@ -198,7 +194,6 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		}
 	}
 
-	// 9. State Transition to EXECUTING (Atomic)
 	_, err = tx.ExecContext(ctx, `UPDATE execution_authorizations SET status = 'EXECUTING', updated_at = NOW() WHERE execution_id = $1`, execID)
 	if err != nil {
 		return errors.New("DENY: failed to claim execution lock")
@@ -210,7 +205,6 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 	
 	e.emitAudit("EXECUTION_STARTED", fmt.Sprintf("Execution %s started", execID), tAsset.String, tDigest.String)
 
-	// 10. Typed Allowlisted Mutation
 	var mutationErr error
 	if action == "STOP_CONTAINER" {
 		mutationErr = e.docker.ContainerStop(ctx, tContainer.String)
@@ -220,7 +214,6 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		mutationErr = errors.New("DENY: unsupported action")
 	}
 
-	// 11. Record authoritative result securely
 	finalStatus := "EXECUTED"
 	errMsg := ""
 	if mutationErr != nil {

@@ -45,11 +45,13 @@ func (m *MockClient) InspectContainer(ctx context.Context, containerID string) (
 	if m.ShouldFail {
 		return nil, fmt.Errorf("mock failure")
 	}
-	// For OCI Registry Digest simulation, we assume ExpectedDigest is the RepoDigest
+	// RepoDigests must be in "registry/repo@digest" format — the canonical helper
+	// extracts the part after "@". We wrap ExpectedDigest to match real Docker output.
+	repoDigest := "mock.registry/image@" + m.ExpectedDigest
 	return &ContainerState{
 		ID:          containerID,
-		ImageID:     "sha256:internal_id", // Different from registry digest
-		RepoDigests: []string{m.ExpectedDigest},
+		ImageID:     "sha256:internal_id_not_registry_digest",
+		RepoDigests: []string{repoDigest},
 		State:       "running",
 		NetworkIDs:  []string{m.NetworkID},
 	}, nil
