@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-
 	"github.com/google/uuid"
 )
 
@@ -35,8 +34,8 @@ func (r *Repository) ApproveRecommendation(ctx context.Context, recommendationID
 	// 3. Create execution authorization
 	execID := uuid.New().String()
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status)
-		VALUES ($1, $2, $3, 'APPROVED')
+		INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status, approved_at, created_at, updated_at)
+		VALUES ($1, $2, $3, 'APPROVED', NOW(), NOW(), NOW())
 	`, execID, recommendationID, approverID)
 	if err != nil {
 		return "", err

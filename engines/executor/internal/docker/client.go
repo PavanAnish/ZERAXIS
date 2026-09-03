@@ -14,10 +14,11 @@ type Client interface {
 }
 
 type ContainerState struct {
-	ID        string
-	Image     string
-	State     string
-	NetworkIDs []string
+	ID          string
+	ImageID     string
+	RepoDigests []string
+	State       string
+	NetworkIDs  []string
 }
 
 type RealClient struct {
@@ -33,6 +34,7 @@ func NewRealClient() (*RealClient, error) {
 }
 
 func (r *RealClient) ContainerStop(ctx context.Context, containerID string) error {
+	// For older sdk compatibility, pass nil for timeout
 	return r.cli.ContainerStop(ctx, containerID, nil)
 }
 
@@ -47,9 +49,16 @@ func (r *RealClient) InspectContainer(ctx context.Context, containerID string) (
 	}
 
 	state := &ContainerState{
-		ID:    inspect.ID,
-		Image: inspect.Image,
-		State: inspect.State.Status,
+		ID:          inspect.ID,
+		ImageID:     inspect.Image,
+		RepoDigests: nil, // Wait, inspect.Image is a string. Actually inspect doesn't give repodigests directly in ContainerInspect.
+		State:       inspect.State.Status,
+	}
+
+	// We fetch the actual image details to get RepoDigests
+	imgInspect, _, err := r.cli.ImageInspectWithRaw(ctx, inspect.Image)
+	if err == nil {
+		state.RepoDigests = imgInspect.RepoDigests
 	}
 
 	for netName := range inspect.NetworkSettings.Networks {
@@ -85,9 +94,10 @@ func (m *MockClient) InspectContainer(ctx context.Context, containerID string) (
 		return nil, fmt.Errorf("mock failure")
 	}
 	return &ContainerState{
-		ID:         containerID,
-		Image:      m.ExpectedDigest,
-		State:      "running",
-		NetworkIDs: []string{m.NetworkID},
+		ID:          containerID,
+		ImageID:     m.ExpectedDigest,
+		RepoDigests: []string{m.ExpectedDigest},
+		State:       "running",
+		NetworkIDs:  []string{m.NetworkID},
 	}, nil
 }

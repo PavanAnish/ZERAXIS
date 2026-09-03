@@ -48,15 +48,10 @@ func main() {
 		log.Fatalf("Failed to initialize typed docker client: %v", err)
 	}
 
-	execEngine := engine.NewExecutor(db, dockerClient)
+	execEngine := engine.NewExecutor(db, dockerClient, nc)
 
 	// Subscribe exactly to authorization event
 	sub, err := nc.Subscribe("zeraxis.events.execution.authorized", func(msg *nats.Msg) {
-		// NATS is just a wake-up signal. We don't even need to parse the payload strictly,
-		// though we could extract recommendation_id if provided. The Executor will just query the DB.
-		// However, a typical event has the recommendation_id in the payload or we can just scan for APPROVED ones.
-		// For robustness, let's assume the msg payload gives us {"recommendation_id": "uuid"}
-		
 		execEngine.HandleNatsWakeup(context.Background(), msg.Data)
 	})
 	if err != nil {
