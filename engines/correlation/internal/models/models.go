@@ -85,17 +85,20 @@ func MaxSeverity(a, b string) string {
 
 // Phase 6.4 Recommendation Model
 type Recommendation struct {
-	RecommendationID string          `json:"recommendation_id"`
-	IncidentID       string          `json:"incident_id"`
-	Action           string          `json:"action"`
-	TargetType       *string         `json:"target_type,omitempty"`
-	TargetID         *string         `json:"target_id,omitempty"`
-	Priority         string          `json:"priority"`
-	Confidence       *int            `json:"confidence,omitempty"`
-	Reason           string          `json:"reason"`
-	Evidence         json.RawMessage `json:"evidence"`
-	ModelVersion     string          `json:"model_version"`
-	Status           string          `json:"status"` // PROPOSED, ACKNOWLEDGED, DISMISSED
-	CreatedAt        time.Time       `json:"created_at"`
-	UpdatedAt        time.Time       `json:"updated_at"`
+	RecommendationID  string          `json:"recommendation_id"`
+	IncidentID        string          `json:"incident_id"`
+	Action            string          `json:"action"`
+	TargetType        *string         `json:"target_type,omitempty"`
+	TargetID          *string         `json:"target_id,omitempty"`
+	TargetAssetID     *string         `json:"target_asset_id,omitempty"`
+	TargetContainerID *string         `json:"target_container_id,omitempty"`
+	TargetImageDigest *string         `json:"target_image_digest,omitempty"`
+	Priority          string          `json:"priority"`
+	Confidence        *int            `json:"confidence,omitempty"`
+	Reason            string          `json:"reason"`
+	Evidence          json.RawMessage `json:"evidence"`
+	ModelVersion      string          `json:"model_version"`
+	Status            string          `json:"status"` // PROPOSED, ACKNOWLEDGED, DISMISSED
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
 }

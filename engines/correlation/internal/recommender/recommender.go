@@ -84,20 +84,37 @@ func buildRec(inc *models.Incident, action, targetType, targetID, priority, reas
 	tt := targetType
 	tid := targetID
 
+	var tAsset, tContainer, tDigest *string
+	if inc.AssetID != "" {
+		a := inc.AssetID
+		tAsset = &a
+	}
+	if inc.ContainerID != "" {
+		c := inc.ContainerID
+		tContainer = &c
+	}
+	if inc.ImageDigest != "" {
+		d := inc.ImageDigest
+		tDigest = &d
+	}
+
 	return models.Recommendation{
-		RecommendationID: uuid.New().String(),
-		IncidentID:       inc.IncidentID,
-		Action:           action,
-		TargetType:       &tt,
-		TargetID:         &tid,
-		Priority:         priority,
-		Confidence:       inc.Confidence,
-		Reason:           reason,
-		Evidence:         json.RawMessage(evBytes),
-		ModelVersion:     ModelVersion,
-		Status:           "PROPOSED",
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		RecommendationID:  uuid.New().String(),
+		IncidentID:        inc.IncidentID,
+		Action:            action,
+		TargetType:        &tt,
+		TargetID:          &tid,
+		TargetAssetID:     tAsset,
+		TargetContainerID: tContainer,
+		TargetImageDigest: tDigest,
+		Priority:          priority,
+		Confidence:        inc.Confidence,
+		Reason:            reason,
+		Evidence:          json.RawMessage(evBytes),
+		ModelVersion:      ModelVersion,
+		Status:            "PROPOSED",
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}
 }
 
@@ -114,4 +131,38 @@ func ComputeFingerprint(rec *models.Recommendation) string {
 	raw := fmt.Sprintf("%s:%s:%s:%s:%s", rec.IncidentID, rec.Action, tt, tid, rec.ModelVersion)
 	h := sha256.Sum256([]byte(raw))
 	return fmt.Sprintf("%x", h)
+}
+
+// ValidationResult represents the output of target identity validation.
+type ValidationResult string
+
+const (
+	ValidationValid   ValidationResult = "VALID"
+	ValidationDeny    ValidationResult = "DENY"
+)
+
+// ValidateExecutionTarget strictly validates a recommendation's identity against the current runtime state.
+// This enforces the invariant: target_asset_id AND target_container_id AND target_image_digest must match.
+func ValidateExecutionTarget(rec *models.Recommendation, currentAssetID, currentContainerID, currentImageDigest string) ValidationResult {
+	if rec.TargetAssetID == nil || *rec.TargetAssetID == "" {
+		return ValidationDeny
+	}
+	if rec.TargetContainerID == nil || *rec.TargetContainerID == "" {
+		return ValidationDeny
+	}
+	if rec.TargetImageDigest == nil || *rec.TargetImageDigest == "" {
+		return ValidationDeny
+	}
+
+	if *rec.TargetAssetID != currentAssetID {
+		return ValidationDeny
+	}
+	if *rec.TargetContainerID != currentContainerID {
+		return ValidationDeny
+	}
+	if *rec.TargetImageDigest != currentImageDigest {
+		return ValidationDeny
+	}
+
+	return ValidationValid
 }

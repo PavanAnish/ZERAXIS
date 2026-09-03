@@ -110,6 +110,8 @@ services:
       - API_PORT=8090
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    volumes:
+      
     depends_on:
       postgres:
         condition: service_healthy
@@ -228,6 +230,24 @@ services:
       - NATS_URL=nats://nats:4222
       - MIGRATIONS_DIR=/migrations
       - API_PORT=8094
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    restart: unless-stopped
+
+  executor-engine:
+    build:
+      context: ../..
+      dockerfile: engines/executor/Dockerfile
+    networks:
+      - zeraxis-lab
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/zeraxis?sslmode=disable
+      - NATS_URL=nats://nats:4222
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       postgres:
         condition: service_healthy
