@@ -2,7 +2,6 @@ package repository_test
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 
@@ -11,11 +10,7 @@ import (
 )
 
 func TestPhase75_ApprovalsLedger(t *testing.T) {
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = "postgres://postgres:postgres@localhost:5433/zeraxis?sslmode=disable"
-	}
-	repo, err := repository.New(dbURL, "")
+	repo, err := repository.SetupTestDB(t)
 	if err != nil {
 		t.Skipf("DB not available: %v", err)
 	}
@@ -28,11 +23,17 @@ func TestPhase75_ApprovalsLedger(t *testing.T) {
 	recID := uuid.New().String()
 
 	// Setup fixture
-	_, _ = repo.DB().ExecContext(ctx, `INSERT INTO incidents (incident_id, fingerprint, status, severity, finding_count) VALUES ($1, $2, 'OPEN', 'HIGH', 1)`, incID, incID)
-	_, _ = repo.DB().ExecContext(ctx, `
+	_, err = repo.DB().ExecContext(ctx, `INSERT INTO incidents (incident_id, fingerprint, status, severity, finding_count, first_seen, last_seen) VALUES ($1, $2, 'OPEN', 'HIGH', 1, NOW(), NOW())`, incID, incID)
+	if err != nil {
+		t.Fatalf("Failed to insert incident: %v", err)
+	}
+	_, err = repo.DB().ExecContext(ctx, `
 		INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, status, priority, reason, evidence, model_version, target_asset_id, target_container_id, target_image_digest)
-		VALUES ($1, $2, $3, 'STOP_CONTAINER', 'PROPOSED', 'HIGH', 'Test', '{}', '1.0', NULL, NULL, NULL)
+		VALUES ($1, $2, $3, 'STOP_CONTAINER', 'PROPOSED', 'HIGH', 'Test', '{}', '1.0', 'asset-1', 'container-1', 'sha256:123')
 	`, recID, incID, recID)
+	if err != nil {
+		t.Fatalf("Failed to insert recommendation: %v", err)
+	}
 
 	// 1. Approve
 	execID, err := repo.ApproveRecommendation(ctx, recID, "human-1")
