@@ -20,19 +20,56 @@ func (c *Correlator) HandleExecutionAudit(ctx context.Context, data []byte) {
 		return
 	}
 
-	// We only care about failure events
-	if ev.EventType != "EXECUTION_FAILED" && ev.EventType != "EXECUTION_VERIFICATION_FAILED" {
-		return
-	}
-
 	var meta map[string]interface{}
 	if len(ev.Metadata) > 0 {
 		_ = json.Unmarshal(ev.Metadata, &meta)
 	}
 
-	execID, ok := meta["execution_id"].(string)
-	if !ok || execID == "" {
+	execID, _ := meta["execution_id"].(string)
+	if execID == "" {
+		// Attempt to extract from details (Executor output format: "Execution <id> ...")
+		if details, ok := meta["details"].(string); ok {
+			var parsed string
+			_, err := fmt.Sscanf(details, "Execution %s", &parsed)
+			if err == nil && parsed != "" {
+				execID = parsed
+			}
+		}
+	}
+
+	if execID == "" {
 		slog.Error("HandleExecutionAudit: missing execution_id in metadata", "eventID", ev.EventID)
+		return
+	}
+
+	if ev.EventType == "EXECUTION_VERIFIED" {
+		slog.Info("HandleExecutionAudit: evaluating verified execution for resolution", "execution_id", execID)
+		
+		resolvedIncidentID, err := c.repo.ResolveIncidentFromExecution(ctx, execID)
+		if err != nil {
+			slog.Error("HandleExecutionAudit: failed to resolve incident", "error", err, "execution_id", execID)
+			return
+		}
+		if resolvedIncidentID != "" {
+			slog.Info("HandleExecutionAudit: successfully resolved incident from execution", "execution_id", execID, "incident_id", resolvedIncidentID)
+			
+			// Publish INCIDENT_RESOLVED
+			outEvent := pkgevents.NewEvent(
+				"INCIDENT_RESOLVED",
+				"correlation-engine",
+				time.Now().UTC(),
+			)
+			outEvent.Metadata = json.RawMessage(fmt.Sprintf(`{"incident_id":"%s", "execution_id":"%s"}`, resolvedIncidentID, execID))
+			outEvent.Subject = "zeraxis.events.correlation.incident.resolved"
+			
+			if pubErr := c.publisher.Publish(ctx, outEvent); pubErr != nil {
+				slog.Error("HandleExecutionAudit: failed to emit INCIDENT_RESOLVED", "error", pubErr)
+			}
+		}
+		return
+	}
+
+	if ev.EventType != "EXECUTION_FAILED" && ev.EventType != "EXECUTION_VERIFICATION_FAILED" {
 		return
 	}
 

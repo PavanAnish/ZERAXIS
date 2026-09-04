@@ -31,6 +31,11 @@ func testRepo(t *testing.T) *repository.Repository {
 	if dbURL == "" {
 		dbURL = "postgres://postgres:postgres@localhost:5433/zeraxis?sslmode=disable"
 	}
+	db, err := sql.Open("postgres", dbURL)
+	if err == nil {
+		_, _ = db.Exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+		db.Close()
+	}
 	repo, err := repository.New(dbURL, "../../migrations")
 	if err != nil {
 		t.Skipf("PostgreSQL unavailable (%v) — skipping DB tests", err)

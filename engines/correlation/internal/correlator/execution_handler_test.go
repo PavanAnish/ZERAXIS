@@ -22,9 +22,25 @@ func insertTestExecutionRecord(t *testing.T, db *sql.DB, incStatus, errLog strin
 	recID = uuid.New().String()
 	execID = uuid.New().String()
 
-	_, err := db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, severity, finding_count) VALUES ($1, $2, $3, 'HIGH', 1)`, incID, incID, incStatus)
+	_, err := db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, severity, finding_count, first_seen, last_seen) VALUES ($1, $2, $3, 'HIGH', 1, NOW(), NOW())`, incID, incID, incStatus)
 	if err != nil {
 		t.Fatalf("insert incident: %v", err)
+	}
+
+	if parentRecoveryFor != nil {
+		pRecID := uuid.New().String()
+		_, _ = db.Exec(`
+			INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, status, priority, reason, evidence, model_version)
+			VALUES ($1, $2, $3, 'STOP_CONTAINER', 'EXECUTED', 'HIGH', 'Test', '{}', '1.0')
+		`, pRecID, incID, uuid.New().String())
+		_, _ = db.Exec(`
+			INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status)
+			VALUES ($1, $2, 'user1', 'EXECUTED')
+		`, *parentRecoveryFor, pRecID)
+		_, _ = db.Exec(`
+			INSERT INTO execution_results (execution_id, recommendation_id, status, verification_status, error_log)
+			VALUES ($1, $2, 'FAILED', 'FAILED', '')
+		`, *parentRecoveryFor, pRecID)
 	}
 
 	_, err = db.Exec(`
@@ -197,8 +213,8 @@ func TestExecutionHandler_RecoveryGeneration(t *testing.T) {
 		corr.HandleExecutionAudit(ctx, makeExecutionEvent(execID))
 
 		recs, _ := repo.GetIncidentRecommendations(ctx, incID)
-		// Should still only be 1 (the original one inserted in the fixture)
-		if len(recs) != 1 {
+		// Should still only be 2 (the parent and child inserted in the fixture, no new one generated)
+		if len(recs) != 2 {
 			t.Fatalf("expected no new recommendation generated due to max depth, got %d", len(recs))
 		}
 	})
