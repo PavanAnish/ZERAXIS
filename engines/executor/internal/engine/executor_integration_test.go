@@ -226,7 +226,7 @@ func TestIntegration_DockerNATSExecution(t *testing.T) {
 
 	if _, err := db.Exec(`
 		INSERT INTO discovery_assets (asset_id, asset_type, name, container_id, image, status)
-		VALUES ($1, 'container', 'zeraxis-e2e-target', $2, $3, 'running')
+		VALUES ($1, 'container', $1, $2, $3, 'running')
 	`, assetID, contResp.ID, fullImageRef); err != nil {
 		t.Fatalf("insert discovery_asset: %v", err)
 	}

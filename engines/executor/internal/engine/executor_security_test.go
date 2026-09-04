@@ -272,4 +272,11 @@ func TestConcurrency_DuplicateAuthorization(t *testing.T) {
 	if resultsCount != 1 {
 		t.Errorf("expected exactly 1 execution_result row, got %d", resultsCount)
 	}
+
+	// Independently prove that the Docker mutation itself occurred exactly once.
+	// This is separate from the Execute() success count and the DB row count.
+	mutationCount := mockCli.TotalMutationCount()
+	if mutationCount != 1 {
+		t.Errorf("expected exactly 1 Docker ContainerStop call (mutation_count), got %d", mutationCount)
+	}
 }

@@ -41,6 +41,16 @@ func (r *Repository) ApproveRecommendation(ctx context.Context, recommendationID
 		return "", err
 	}
 
+	// 4. Ledger: (NULL) -> APPROVED
+	transitionID := uuid.New().String()
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
+		VALUES ($1, $2, NULL, 'APPROVED', 'human', $3, NOW(), 'Human approval')
+	`, transitionID, execID, approverID)
+	if err != nil {
+		return "", err
+	}
+
 	return execID, tx.Commit()
 }
 
@@ -58,8 +68,25 @@ func (r *Repository) RevokeRecommendation(ctx context.Context, recommendationID 
 	}
 
 	// Revoke in authorizations table
-	_, err = tx.ExecContext(ctx, `UPDATE execution_authorizations SET status = 'REVOKED', updated_at = NOW() WHERE recommendation_id = $1 AND status = 'APPROVED'`, recommendationID)
-	if err != nil {
+	var execID string
+	err = tx.QueryRowContext(ctx, `
+		UPDATE execution_authorizations 
+		SET status = 'REVOKED', updated_at = NOW() 
+		WHERE recommendation_id = $1 AND status = 'APPROVED'
+		RETURNING execution_id
+	`, recommendationID).Scan(&execID)
+	
+	if err == nil {
+		// Insert ledger entry for the revoked authorization
+		transitionID := uuid.New().String()
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
+			VALUES ($1, $2, 'APPROVED', 'REVOKED', 'human', 'system', NOW(), 'Approval revoked')
+		`, transitionID, execID)
+		if err != nil {
+			return err
+		}
+	} else if err != sql.ErrNoRows {
 		return err
 	}
 

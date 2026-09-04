@@ -93,6 +93,7 @@ type Recommendation struct {
 	TargetAssetID     *string         `json:"target_asset_id,omitempty"`
 	TargetContainerID *string         `json:"target_container_id,omitempty"`
 	TargetImageDigest *string         `json:"target_image_digest,omitempty"`
+	RecoveryForExecutionID *string    `json:"recovery_for_execution_id,omitempty"`
 	Priority          string          `json:"priority"`
 	Confidence        *int            `json:"confidence,omitempty"`
 	Reason            string          `json:"reason"`

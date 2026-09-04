@@ -106,6 +106,17 @@ func main() {
 	}
 	defer sub.Unsubscribe() //nolint:errcheck
 
+	execSub, err := nc.Subscribe("zeraxis.events.execution.audit", func(m *nats.Msg) {
+		go func(data []byte) {
+			corr.HandleExecutionAudit(ctx, data)
+		}(m.Data)
+	})
+	if err != nil {
+		slog.Error("Failed to subscribe to execution audit events", "error", err)
+		os.Exit(1)
+	}
+	defer execSub.Unsubscribe() //nolint:errcheck
+
 	slog.Info("Subscribed to NATS findings",
 		"subject", "zeraxis.events.detection.finding.>",
 		"note", "Core NATS: missed messages during downtime are NOT replayed",
