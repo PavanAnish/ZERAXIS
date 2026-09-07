@@ -88,6 +88,8 @@ func (r *Repository) GetIncidentByFingerprint(ctx context.Context, fp string) (*
 		       created_at, updated_at
 		FROM incidents
 		WHERE fingerprint = $1
+		ORDER BY created_at DESC
+		LIMIT 1
 	`, fp)
 
 	inc := &models.Incident{}

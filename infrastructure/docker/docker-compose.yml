@@ -220,8 +220,6 @@ services:
     build:
       context: ../..
       dockerfile: engines/correlation/Dockerfile
-    ports:
-      - "8094:8094"
     networks:
       - zeraxis-lab
     environment:

@@ -1,6 +1,8 @@
 package approvals
 
 import (
+	pkgevents "github.com/pavanvanish/zeraxis/pkg/events"
+	"time"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -84,7 +86,17 @@ func (s *Service) ApproveAndPublish(ctx context.Context, recommendationID, appro
 		return "", fmt.Errorf("insert execution_authorization: %w", err)
 	}
 
-	if err := tx.Commit(); err != nil {
+	
+	// Phase 7.7: Append ledger entry for human approval
+	transID := uuid.New().String()
+	if _, err = tx.ExecContext(ctx, `
+		INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
+		VALUES ($1, $2, 'PROPOSED', 'APPROVED', 'human', $3, NOW(), 'Human authorized execution')
+	`, transID, execID, approverID); err != nil {
+		return "", fmt.Errorf("insert ledger entry: %w", err)
+	}
+
+if err := tx.Commit(); err != nil {
 		return "", fmt.Errorf("commit: %w", err)
 	}
 
@@ -102,4 +114,287 @@ func (s *Service) ApproveAndPublish(ctx context.Context, recommendationID, appro
 	}
 
 	return execID, nil
+}
+
+
+// Revoke transitions a stalled APPROVED authorization to REVOKED, and resets the recommendation to PROPOSED.
+func (s *Service) Revoke(ctx context.Context, recommendationID, approverID string) error {
+	if strings.TrimSpace(approverID) == "" {
+		return errors.New("approver identity is required and must not be empty")
+	}
+
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var currentRecStatus string
+	err = tx.QueryRowContext(ctx,
+		`SELECT status FROM incident_recommendations WHERE recommendation_id = $1 FOR UPDATE`,
+		recommendationID).Scan(&currentRecStatus)
+	if err != nil {
+		return errors.New("recommendation not found")
+	}
+
+	if currentRecStatus != "APPROVED" {
+		return fmt.Errorf("only APPROVED recommendations can be revoked, current status: %s", currentRecStatus)
+	}
+
+	var execID, currentAuthStatus string
+	err = tx.QueryRowContext(ctx,
+		`SELECT execution_id, status FROM execution_authorizations WHERE recommendation_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+		recommendationID).Scan(&execID, &currentAuthStatus)
+	if err != nil {
+		return errors.New("execution authorization not found")
+	}
+
+	if currentAuthStatus != "APPROVED" {
+		return fmt.Errorf("authorization cannot be revoked, current status: %s", currentAuthStatus)
+	}
+
+	if _, err = tx.ExecContext(ctx,
+		`UPDATE incident_recommendations SET status = 'PROPOSED', updated_at = NOW() WHERE recommendation_id = $1`,
+		recommendationID); err != nil {
+		return fmt.Errorf("update recommendation: %w", err)
+	}
+
+	if _, err = tx.ExecContext(ctx,
+		`UPDATE execution_authorizations SET status = 'REVOKED', updated_at = NOW() WHERE execution_id = $1`,
+		execID); err != nil {
+		return fmt.Errorf("update authorization: %w", err)
+	}
+
+	transID := uuid.New().String()
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
+		VALUES ($1, $2, 'APPROVED', 'REVOKED', 'human', $3, NOW(), 'Human revoked stalled authorization')
+	`, transID, execID, approverID)
+	if err != nil {
+		return fmt.Errorf("insert ledger entry: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+
+	// Publish wake-up signal (best effort)
+	if s.nc != nil {
+		payload, _ := json.Marshal(map[string]string{"execution_id": execID})
+		_ = s.nc.Publish("zeraxis.events.execution.revoked", payload)
+	}
+
+	return nil
+}
+
+// Abandon transitions an EXECUTING authorization to ABANDONED, and the recommendation to MANUAL_INVESTIGATION_REQUIRED.
+func (s *Service) Abandon(ctx context.Context, recommendationID, approverID string) error {
+	if strings.TrimSpace(approverID) == "" {
+		return errors.New("approver identity is required and must not be empty")
+	}
+
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var currentRecStatus string
+	err = tx.QueryRowContext(ctx,
+		`SELECT status FROM incident_recommendations WHERE recommendation_id = $1 FOR UPDATE`,
+		recommendationID).Scan(&currentRecStatus)
+	if err != nil {
+		return errors.New("recommendation not found")
+	}
+
+	if currentRecStatus != "APPROVED" {
+		return fmt.Errorf("only APPROVED recommendations can be abandoned, current status: %s", currentRecStatus)
+	}
+
+	var execID, currentAuthStatus string
+	err = tx.QueryRowContext(ctx,
+		`SELECT execution_id, status FROM execution_authorizations WHERE recommendation_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+		recommendationID).Scan(&execID, &currentAuthStatus)
+	if err != nil {
+		return errors.New("execution authorization not found")
+	}
+
+	if currentAuthStatus != "EXECUTING" {
+		return fmt.Errorf("only EXECUTING authorizations can be abandoned, current status: %s", currentAuthStatus)
+	}
+
+	if _, err = tx.ExecContext(ctx,
+		`UPDATE incident_recommendations SET status = 'MANUAL_INVESTIGATION_REQUIRED', updated_at = NOW() WHERE recommendation_id = $1`,
+		recommendationID); err != nil {
+		return fmt.Errorf("update recommendation: %w", err)
+	}
+
+	if _, err = tx.ExecContext(ctx,
+		`UPDATE execution_authorizations SET status = 'ABANDONED', updated_at = NOW() WHERE execution_id = $1`,
+		execID); err != nil {
+		return fmt.Errorf("update authorization: %w", err)
+	}
+
+	transID := uuid.New().String()
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
+		VALUES ($1, $2, 'EXECUTING', 'ABANDONED', 'human', $3, NOW(), 'Human abandoned uncertain execution')
+	`, transID, execID, approverID)
+	if err != nil {
+		return fmt.Errorf("insert ledger entry: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+
+	return nil
+}
+
+// ResolveInvestigation handles human resolution of MANUAL_INVESTIGATION_REQUIRED quarantines.
+func (s *Service) ResolveInvestigation(ctx context.Context, recommendationID, operatorID, outcome, reason string) error {
+	if strings.TrimSpace(operatorID) == "" {
+		return errors.New("operator identity is required")
+	}
+	if outcome != "OUTCOME_MANUALLY_REMEDIATED" && outcome != "OUTCOME_SAFE_TO_RETRY" {
+		return errors.New("invalid outcome")
+	}
+
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	// 1. SELECT FOR UPDATE
+	var currentStatus, incID, action, priority, rReason, modelVersion string
+	var evidence []byte
+	var tAsset, tContainer, tDigest sql.NullString
+
+	err = tx.QueryRowContext(ctx, `
+		SELECT status, incident_id, action, priority, reason, evidence, model_version, target_asset_id, target_container_id, target_image_digest
+		FROM incident_recommendations
+		WHERE recommendation_id = $1 FOR UPDATE
+	`, recommendationID).Scan(&currentStatus, &incID, &action, &priority, &rReason, &evidence, &modelVersion, &tAsset, &tContainer, &tDigest)
+	
+	if err != nil {
+		return errors.New("recommendation not found")
+	}
+
+	// 2. Verify state
+	if currentStatus != "MANUAL_INVESTIGATION_REQUIRED" {
+		return fmt.Errorf("only MANUAL_INVESTIGATION_REQUIRED can be resolved, current status: %s", currentStatus)
+	}
+
+	// Lock the incident as well if remediating
+	if outcome == "OUTCOME_MANUALLY_REMEDIATED" {
+		var incStatus string
+		tx.QueryRowContext(ctx, `SELECT status FROM incidents WHERE incident_id = $1 FOR UPDATE`, incID).Scan(&incStatus)
+	}
+
+	// 3/4. Insert human attestation (copy authoritative target identity)
+	attestID := uuid.New().String()
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO human_remediation_attestations (attestation_id, recommendation_id, incident_id, operator_id, outcome, reason, target_asset_id, target_container_id, target_image_digest)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	`, attestID, recommendationID, incID, operatorID, outcome, reason, tAsset, tContainer, tDigest)
+	if err != nil {
+		return fmt.Errorf("insert attestation: %w", err)
+	}
+
+	var newRecID string
+	if outcome == "OUTCOME_MANUALLY_REMEDIATED" {
+		// Transition to MANUALLY_REMEDIATED
+		_, err = tx.ExecContext(ctx, `UPDATE incident_recommendations SET status = 'MANUALLY_REMEDIATED', updated_at = NOW() WHERE recommendation_id = $1`, recommendationID)
+		if err != nil {
+			return err
+		}
+		
+		// Update incident to RESOLVED
+		_, err = tx.ExecContext(ctx, `UPDATE incidents SET status = 'RESOLVED', resolved_at = NOW(), updated_at = NOW() WHERE incident_id = $1`, incID)
+		if err != nil {
+			return err
+		}
+	} else if outcome == "OUTCOME_SAFE_TO_RETRY" {
+		// Transition to SUPERSEDED
+		_, err = tx.ExecContext(ctx, `UPDATE incident_recommendations SET status = 'SUPERSEDED', updated_at = NOW() WHERE recommendation_id = $1`, recommendationID)
+		if err != nil {
+			return err
+		}
+		
+		// Create new fresh PROPOSED recommendation
+		newRecID = uuid.New().String()
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, status, priority, reason, evidence, model_version, target_asset_id, target_container_id, target_image_digest)
+			VALUES ($1, $2, $3, $4, 'PROPOSED', $5, $6, $7, $8, $9, $10, $11)
+		`, newRecID, incID, uuid.New().String(), action, priority, rReason, evidence, modelVersion, tAsset, tContainer, tDigest)
+		if err != nil {
+			return fmt.Errorf("insert new recommendation: %w", err)
+		}
+	}
+
+	// Ledger entry for the human action
+	// Note: We use the old execution_id from execution_authorizations if it exists, to append to the ledger.
+	var execID string
+	tx.QueryRowContext(ctx, `SELECT execution_id FROM execution_authorizations WHERE recommendation_id = $1`, recommendationID).Scan(&execID)
+	
+	if execID != "" {
+		toStatus := "MANUALLY_REMEDIATED"
+		if outcome == "OUTCOME_SAFE_TO_RETRY" {
+			toStatus = "SUPERSEDED"
+		}
+		transID := uuid.New().String()
+		tx.ExecContext(ctx, `
+			INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
+			VALUES ($1, $2, 'MANUAL_INVESTIGATION_REQUIRED', $3, 'human', $4, NOW(), $5)
+		`, transID, execID, toStatus, operatorID, outcome+": "+reason)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+
+	// 8. Publish NATS Event
+	if outcome == "OUTCOME_MANUALLY_REMEDIATED" {
+		evt := pkgevents.NewEvent("INCIDENT_RESOLVED", pkgevents.SourceCorrelation, time.Now().UTC())
+		evt.Subject = "zeraxis.events.correlation.incident.resolved"
+		if tAsset.Valid { evt.AssetID = tAsset.String }
+		if tDigest.Valid { evt.ImageDigest = tDigest.String }
+		
+		meta := map[string]interface{}{
+			"incident_id": incID,
+			"recommendation_id": recommendationID,
+			"resolution_type": "HUMAN_ATTESTATION",
+			"operator_id": operatorID,
+			"reason": reason,
+		}
+		b, _ := json.Marshal(meta)
+		evt.Metadata = b
+		publishEvent(s.nc, evt)
+	} else if outcome == "OUTCOME_SAFE_TO_RETRY" {
+		evt := pkgevents.NewEvent(pkgevents.EventTypeRecommendationCreated, pkgevents.SourceCorrelation, time.Now().UTC())
+		evt.Subject = "zeraxis.events.correlation.recommendation.created"
+		if tAsset.Valid { evt.AssetID = tAsset.String }
+		if tDigest.Valid { evt.ImageDigest = tDigest.String }
+		
+		meta := map[string]interface{}{
+			"incident_id": incID,
+			"recommendation_id": newRecID,
+			"superseded_recommendation_id": recommendationID,
+			"operator_id": operatorID,
+		}
+		b, _ := json.Marshal(meta)
+		evt.Metadata = b
+		publishEvent(s.nc, evt)
+	}
+
+	return nil
+}
+
+func publishEvent(nc *nats.Conn, evt *pkgevents.Event) {
+	if nc == nil {
+		return
+	}
+	b, _ := json.Marshal(evt)
+	nc.Publish(evt.Subject, b)
 }

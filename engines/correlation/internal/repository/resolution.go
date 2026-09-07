@@ -60,7 +60,7 @@ func (r *Repository) ResolveIncidentFromExecution(ctx context.Context, execution
 	if recStatus == "EXECUTED" {
 		// Just in case it was already marked but incident was not resolved?
 		// We still proceed to resolve incident if it is OPEN/ACTIVE.
-	} else if recStatus != "APPROVED" {
+	} else if recStatus != "APPROVED" && recStatus != "MANUAL_INVESTIGATION_REQUIRED" {
 		return "", errors.New("DENY: Recommendation is not APPROVED")
 	} else {
 		// Transition Recommendation to EXECUTED

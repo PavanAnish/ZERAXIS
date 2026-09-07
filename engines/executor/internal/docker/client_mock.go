@@ -65,8 +65,16 @@ func (m *MockClient) ContainerStop(ctx context.Context, containerID string) erro
 
 // NetworkDisconnect returns ContainerStopErr when set, otherwise succeeds.
 func (m *MockClient) NetworkDisconnect(ctx context.Context, containerID, networkID string) error {
+	if m.ContainerStopPanic {
+		panic("MOCK PANIC: Crash during mutation")
+	}
 	if m.ContainerStopErr != nil {
 		return m.ContainerStopErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.NetworkID == networkID {
+		m.NetworkID = ""
 	}
 	return nil
 }
@@ -85,12 +93,16 @@ func (m *MockClient) InspectContainer(ctx context.Context, containerID string) (
 		return m.InspectResult, nil
 	}
 	repoDigest := "mock.registry/image@" + m.ExpectedDigest
+	var netIDs []string
+	if m.NetworkID != "" {
+		netIDs = []string{m.NetworkID}
+	}
 	return &ContainerState{
 		ID:          containerID,
 		ImageID:     "sha256:internal_id_not_registry_digest",
 		RepoDigests: []string{repoDigest},
 		State:       m.ContainerState,
-		NetworkIDs:  []string{m.NetworkID},
+		NetworkIDs:  netIDs,
 	}, nil
 }
 

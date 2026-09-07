@@ -98,7 +98,15 @@ func (c *Correlator) HandleExecutionAudit(ctx context.Context, data []byte) {
 		ErrorLog:          execRec.ErrorLog, // For EXECUTION_FAILED
 	}
 
-	// Enforce max depth = 1: if the failed execution was spawned by a recovery rec, abort.
+	
+	// Phase 7.7: If the original recommendation is quarantined for manual investigation (because of abandonment),
+	// DO NOT generate an autonomous recovery recommendation.
+	if execRec.RecommendationStatus == "MANUAL_INVESTIGATION_REQUIRED" {
+		slog.Warn("HandleExecutionAudit: aborting recovery, parent recommendation is quarantined (MANUAL_INVESTIGATION_REQUIRED)", "execution_id", execID)
+		return
+	}
+
+// Enforce max depth = 1: if the failed execution was spawned by a recovery rec, abort.
 	if execRec.RecoveryForExecutionID != nil {
 		slog.Warn("HandleExecutionAudit: aborting recovery, max depth reached (parent was already a recovery attempt)", "execution_id", execID)
 		return

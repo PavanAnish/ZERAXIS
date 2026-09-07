@@ -4,6 +4,7 @@
 package api
 
 import (
+	"os"
 	"database/sql"
 	"encoding/json"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pavanvanish/zeraxis/engines/correlation/pkg/approvals"
 	"github.com/pavanvanish/zeraxis/engines/correlation/internal/correlator"
 	"github.com/pavanvanish/zeraxis/engines/correlation/internal/repository"
 )
@@ -20,15 +22,17 @@ import (
 type Server struct {
 	repo       *repository.Repository
 	correlator *correlator.Correlator
+	approvalSvc *approvals.Service
 	mux        *http.ServeMux
 	port       string
 }
 
 // New constructs the API server.
-func New(repo *repository.Repository, c *correlator.Correlator, port string) *Server {
+func New(repo *repository.Repository, c *correlator.Correlator, approvalSvc *approvals.Service, port string) *Server {
 	s := &Server{
 		repo:       repo,
 		correlator: c,
+		approvalSvc: approvalSvc,
 		mux:        http.NewServeMux(),
 		port:       port,
 	}
@@ -45,6 +49,8 @@ func (s *Server) registerRoutes() {
 
 	// Incident detail routing — dispatches to sub-handlers based on trailing path
 	s.mux.HandleFunc("/api/v1/incidents/", s.handleIncidentRouter)
+
+	s.mux.HandleFunc("/api/v1/recommendations/", s.handleRecommendationRouter)
 }
 
 // Start starts the HTTP server in a goroutine.
@@ -300,3 +306,128 @@ func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 
 // ErrNotFound sentinel for repository
 var _ = sql.ErrNoRows
+
+
+// ====== Recommendation Router ======
+
+func (s *Server) handleRecommendationRouter(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	path := strings.TrimPrefix(r.URL.Path, "/api/v1/recommendations/")
+	parts := strings.SplitN(path, "/", 2)
+	if len(parts) != 2 || parts[0] == "" {
+		http.Error(w, "invalid path", http.StatusBadRequest)
+		return
+	}
+	recID := parts[0]
+	action := parts[1]
+
+	
+	// Phase 7.7: Identity Trust Boundary Enforcement
+	// Prevent spoofing by verifying the request originated from the trusted gateway.
+	expectedSecret := os.Getenv("API_INTERNAL_SECRET")
+	if expectedSecret != "" && r.Header.Get("X-Internal-Secret") != expectedSecret {
+		http.Error(w, "Forbidden: Untrusted caller", http.StatusForbidden)
+		return
+	}
+
+	approverID := r.Header.Get("X-Forwarded-User")
+	if strings.TrimSpace(approverID) == "" {
+		http.Error(w, "Unauthorized: missing identity", http.StatusUnauthorized)
+		return
+	}
+
+	switch action {
+	case "approve":
+		execID, err := s.approvalSvc.ApproveAndPublish(r.Context(), recID, approverID)
+		if err != nil {
+			if strings.Contains(err.Error(), "only PROPOSED") {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"execution_id": execID, "status": "APPROVED"})
+	case "revoke":
+		err := s.approvalSvc.Revoke(r.Context(), recID, approverID)
+		if err != nil {
+			if strings.Contains(err.Error(), "only APPROVED recommendations can be revoked") || strings.Contains(err.Error(), "authorization cannot be revoked") {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "REVOKED"})
+	case "abandon":
+		err := s.approvalSvc.Abandon(r.Context(), recID, approverID)
+		if err != nil {
+			if strings.Contains(err.Error(), "only APPROVED recommendations can be abandoned") || strings.Contains(err.Error(), "only EXECUTING authorizations can be abandoned") {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ABANDONED"})
+	default:
+		http.Error(w, "not found", http.StatusNotFound)
+	}
+}
+
+
+// ServeHTTP makes the Server implement http.Handler, useful for testing.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mux.ServeHTTP(w, r)
+}
+
+func (s *Server) handleResolveInvestigation(w http.ResponseWriter, r *http.Request) {
+	expectedSecret := os.Getenv("API_INTERNAL_SECRET")
+	if expectedSecret != "" && r.Header.Get("X-Internal-Secret") != expectedSecret {
+		http.Error(w, "Forbidden: Untrusted caller", http.StatusForbidden)
+		return
+	}
+
+	operatorID := r.Header.Get("X-Forwarded-User")
+	if operatorID == "" {
+		http.Error(w, "Missing X-Forwarded-User header", http.StatusUnauthorized)
+		return
+	}
+
+	parts := strings.Split(r.URL.Path, "/")
+	recID := parts[len(parts)-2]
+
+	var req struct {
+		Outcome string `json:"outcome"`
+		Reason  string `json:"reason"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Outcome != "OUTCOME_MANUALLY_REMEDIATED" && req.Outcome != "OUTCOME_SAFE_TO_RETRY" {
+		http.Error(w, "outcome must be OUTCOME_MANUALLY_REMEDIATED or OUTCOME_SAFE_TO_RETRY", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(req.Reason) == "" {
+		http.Error(w, "reason is required", http.StatusBadRequest)
+		return
+	}
+
+	err := s.approvalSvc.ResolveInvestigation(r.Context(), recID, operatorID, req.Outcome, req.Reason)
+	if err != nil {
+		if strings.Contains(err.Error(), "only MANUAL_INVESTIGATION_REQUIRED") {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+}

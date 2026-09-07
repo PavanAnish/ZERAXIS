@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"github.com/pavanvanish/zeraxis/engines/correlation/pkg/approvals"
 	"github.com/pavanvanish/zeraxis/engines/correlation/internal/api"
 	"github.com/pavanvanish/zeraxis/engines/correlation/internal/correlator"
 	"github.com/pavanvanish/zeraxis/engines/correlation/internal/repository"
@@ -122,8 +123,13 @@ func main() {
 		"note", "Core NATS: missed messages during downtime are NOT replayed",
 	)
 
+
+	// ---- Approvals Service ----
+	approvalSvc := approvals.NewService(repo.DB(), nc)
+
 	// ---- HTTP API ----
-	srv := api.New(repo, corr, apiPort)
+	srv := api.New(repo, corr, approvalSvc, apiPort)
+
 	srv.Start()
 
 	// ---- Metrics logger goroutine ----

@@ -36,9 +36,14 @@ func main() {
 	})
 
 	// Setup reverse proxies
+	
 	setupProxy(mux, "/api/auth/", "http://auth-service:8081")
 	setupProxy(mux, "/api/products/", "http://product-service:8082")
 	setupProxy(mux, "/api/payments/", "http://payment-service:8083")
+
+	// Phase 7.7: Trusted Authorization Gateway for Correlation API
+	setupSecureProxy(mux, "/api/v1/recommendations/", "http://correlation-engine:8094")
+
 
 	// Middleware for logging
 	handler := logMiddleware(mux)

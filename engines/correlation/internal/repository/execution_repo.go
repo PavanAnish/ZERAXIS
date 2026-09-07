@@ -11,6 +11,7 @@ type ExecutionRecord struct {
 	RecommendationID      string
 	IncidentID            string
 	IncidentStatus        string
+	RecommendationStatus  string
 	TargetAssetID         string
 	TargetContainerID     string
 	TargetImageDigest     string
@@ -27,6 +28,7 @@ func (r *Repository) GetExecutionRecord(ctx context.Context, execID string) (*Ex
 			er.recommendation_id,
 			ir.incident_id,
 			inc.status,
+		ir.status,
 			COALESCE(ir.target_asset_id, ''),
 			COALESCE(ir.target_container_id, ''),
 			COALESCE(ir.target_image_digest, ''),
@@ -46,6 +48,7 @@ func (r *Repository) GetExecutionRecord(ctx context.Context, execID string) (*Ex
 		&rec.RecommendationID,
 		&rec.IncidentID,
 		&rec.IncidentStatus,
+		&rec.RecommendationStatus,
 		&tAsset,
 		&tContainer,
 		&tDigest,

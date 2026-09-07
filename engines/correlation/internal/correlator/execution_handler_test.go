@@ -232,9 +232,7 @@ func TestExecutionHandler_RecoveryGeneration(t *testing.T) {
 
 	t.Run("No Recovery Mapped - Target Missing", func(t *testing.T) {
 		incID, execID, _ := insertTestExecutionRecord(t, repo.DB(), "OPEN", constants.PrefixTargetMissing, nil)
-
 		corr.HandleExecutionAudit(ctx, makeExecutionEvent(execID))
-
 		recs, _ := repo.GetIncidentRecommendations(ctx, incID)
 		if len(recs) != 1 {
 			t.Fatalf("expected no recovery for TARGET_MISSING, got %d", len(recs))
@@ -242,14 +240,87 @@ func TestExecutionHandler_RecoveryGeneration(t *testing.T) {
 	})
 
 	t.Run("No Recovery Mapped - Unknown Failure", func(t *testing.T) {
-		// A completely unrecognized error log
 		incID, execID, _ := insertTestExecutionRecord(t, repo.DB(), "OPEN", "Some weird unrecognized error string 123", nil)
-
 		corr.HandleExecutionAudit(ctx, makeExecutionEvent(execID))
-
 		recs, _ := repo.GetIncidentRecommendations(ctx, incID)
 		if len(recs) != 1 {
 			t.Fatalf("expected no recovery for unknown failure, got %d", len(recs))
 		}
+	})
+
+	t.Run("Valid EXECUTION_VERIFIED -> INCIDENT_RESOLVED", func(t *testing.T) {
+		pub.mu.Lock()
+		pub.events = nil
+		pub.mu.Unlock()
+
+		_, execID, _ := insertTestExecutionRecord(t, repo.DB(), "OPEN", "", nil)
+		repo.DB().Exec(`UPDATE execution_results SET verification_status = 'VERIFIED' WHERE execution_id = $1`, execID)
+
+		evData := []byte(fmt.Sprintf(`{"event_id":"%s", "event_type":"EXECUTION_VERIFIED", "metadata": {"details": "Execution %s verified: postcondition confirmed"}}`, uuid.New().String(), execID))
+		corr.HandleExecutionAudit(ctx, evData)
+
+		pub.mu.Lock()
+		if len(pub.events) != 1 {
+			t.Fatalf("Expected exactly 1 published event, got %d", len(pub.events))
+		}
+		if pub.events[0].EventType != "INCIDENT_RESOLVED" {
+			t.Errorf("Expected INCIDENT_RESOLVED, got %s", pub.events[0].EventType)
+		}
+		pub.mu.Unlock()
+	})
+
+	t.Run("Duplicate EXECUTION_VERIFIED Event", func(t *testing.T) {
+		pub.mu.Lock()
+		pub.events = nil
+		pub.mu.Unlock()
+
+		_, execID, _ := insertTestExecutionRecord(t, repo.DB(), "OPEN", "", nil)
+		repo.DB().Exec(`UPDATE execution_results SET verification_status = 'VERIFIED' WHERE execution_id = $1`, execID)
+
+		evData := []byte(fmt.Sprintf(`{"event_id":"%s", "event_type":"EXECUTION_VERIFIED", "metadata": {"details": "Execution %s verified: postcondition confirmed"}}`, uuid.New().String(), execID))
+		corr.HandleExecutionAudit(ctx, evData)
+		corr.HandleExecutionAudit(ctx, evData) // Duplicate!
+
+		pub.mu.Lock()
+		if len(pub.events) != 1 {
+			t.Fatalf("Expected exactly 1 published event despite duplicates, got %d", len(pub.events))
+		}
+		pub.mu.Unlock()
+	})
+
+	t.Run("Malformed or Missing execution_id", func(t *testing.T) {
+		pub.mu.Lock()
+		pub.events = nil
+		pub.mu.Unlock()
+
+		evData := []byte(`{"event_id":"` + uuid.New().String() + `", "event_type":"EXECUTION_VERIFIED", "metadata": {"details": "Execution   verified: malformed"}}`)
+		corr.HandleExecutionAudit(ctx, evData)
+		
+		evDataMissing := []byte(`{"event_id":"` + uuid.New().String() + `", "event_type":"EXECUTION_VERIFIED", "metadata": {}}`)
+		corr.HandleExecutionAudit(ctx, evDataMissing)
+
+		pub.mu.Lock()
+		if len(pub.events) != 0 {
+			t.Fatalf("Expected 0 published events for malformed payload, got %d", len(pub.events))
+		}
+		pub.mu.Unlock()
+	})
+
+	t.Run("Non-EXECUTION_VERIFIED event handling", func(t *testing.T) {
+		pub.mu.Lock()
+		pub.events = nil
+		pub.mu.Unlock()
+
+		_, execID, _ := insertTestExecutionRecord(t, repo.DB(), "OPEN", "", nil)
+		repo.DB().Exec(`UPDATE execution_results SET verification_status = 'VERIFIED' WHERE execution_id = $1`, execID)
+
+		evData := []byte(fmt.Sprintf(`{"event_id":"%s", "event_type":"SOMETHING_ELSE", "metadata": {"details": "Execution %s verified"}}`, uuid.New().String(), execID))
+		corr.HandleExecutionAudit(ctx, evData)
+
+		pub.mu.Lock()
+		if len(pub.events) != 0 {
+			t.Fatalf("Expected 0 published events for unrelated event type, got %d", len(pub.events))
+		}
+		pub.mu.Unlock()
 	})
 }

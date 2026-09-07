@@ -308,6 +308,12 @@ func (c *Correlator) correlate(ctx context.Context, ref *models.FindingRef) erro
 	}
 
 	if inc != nil {
+		// Phase 7.8 Technical Debt Fix: Never absorb into a RESOLVED incident
+		if inc.Status == "RESOLVED" || inc.Status == "CLOSED" {
+			// Do NOT mutate fingerprint. A new incident will be created with the exact same fingerprint.
+			return c.createNewIncident(ctx, ref, fp, now)
+		}
+
 		// Found in DB — check if still within correlation window
 		if now.Sub(inc.LastSeen) <= correlationWindow {
 			return c.addFindingToExisting(ctx, ref, inc, now)
@@ -328,6 +334,9 @@ func (c *Correlator) correlateViaDatabaseOnly(ctx context.Context, ref *models.F
 	inc, err := c.repo.GetIncidentByFingerprint(ctx, fp)
 	if err != nil {
 		return err
+	}
+	if inc != nil && (inc.Status == "RESOLVED" || inc.Status == "CLOSED") {
+		return c.createNewIncident(ctx, ref, fp, now)
 	}
 	if inc != nil && now.Sub(inc.LastSeen) <= correlationWindow {
 		return c.addFindingToExisting(ctx, ref, inc, now)
