@@ -2,7 +2,7 @@
 
 A local security platform that continuously discovers infrastructure, evaluates risk, monitors behavior, and performs policy-controlled automated responses.
 
-## Architecture Evolution (Phases 1 to 6)
+## Architecture Evolution (Phases 1 to 7)
 
 ### Phase 1: Local Infrastructure Laboratory
 Sets up the target infrastructure that the security platform will monitor and protect. Includes a microservices demo application with Gateway, Auth, Product, and Payment services alongside a PostgreSQL shared database and local OCI registry.
@@ -27,7 +27,13 @@ Transforms raw findings into actionable security incidents.
 - **Risk Engine (6.3):** Implements dynamic and static risk scoring that strictly decays linearly over 24 hours. Tracks evidence-bound attack chains without assuming unverified impact.
 - **Recommendation Engine (6.4):** Evaluates risk and confidence matrices to generate non-executable, idempotently upserted actionable recommendations (e.g., `QUARANTINE_ASSET`) for analysts via a read-only REST API.
 
-*Note: The platform is structurally prepared for Phase 7 (Self-Healing / Execution). The current Phase 6 boundary is strictly read-only and analytical.*
+### Phase 7: Closed-Loop Execution & Self-Healing
+Transitions the platform from a read-only analytical tool to an active cyber defense system through strict zero-trust execution boundaries, deterministic verifications, and safe human-in-the-loop oversight.
+- **Human Authorization Gateway (7.1):** Introduces a zero-trust proxy architecture and state machine (`PROPOSED` → `APPROVED` / `DISMISSED`) to control when automated responses are permitted.
+- **Execution Engine (7.2 & 7.3):** The exclusive system authority capable of mutating infrastructure (e.g., `STOP_CONTAINER`, `QUARANTINE_ASSET`). Executions execute asynchronously and enforce **read-only verifiable integrity** (post-mutation inspections) to mathematically prove the security postcondition before yielding `VERIFIED`.
+- **Audit Ledger & Crash Recovery (7.5):** Implements an append-only, immutable PostgreSQL ledger (`execution_state_transitions`) protected by DB-level triggers to guarantee a tamper-proof chain of custody for all system and human actor transitions.
+- **Closed-Loop Resolution (7.6):** The Correlation engine autonomously closes the loop by consuming execution results over NATS, validating the cryptographic target binding, and transitioning incidents to `RESOLVED` when their responses are formally `VERIFIED`.
+- **Human Quarantine Resolution & Boundary Hardening (7.7 & 7.8):** Safely handles deadlocked executions (e.g., crashes). Introduces the `ABANDONED` state, and exposes secure manual remediation paths (`MANUALLY_REMEDIATED` and `SAFE_TO_RETRY`). Ensures strict identity provenance (`X-Internal-Secret`) and isolates abandoned executions from poisoning new retry lifecycles.
 
 ## Running Locally
 
