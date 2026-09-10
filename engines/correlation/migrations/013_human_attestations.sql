@@ -7,6 +7,7 @@
 -- new incident_id. Therefore, dropping the UNIQUE constraint is data-model mandatory to support intra-bucket 
 -- recurrences without corrupting the finding's hash semantics.
 ALTER TABLE incidents DROP CONSTRAINT IF EXISTS incidents_fingerprint_key;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_incidents_fingerprint_active ON incidents(fingerprint) WHERE status NOT IN ('RESOLVED', 'CLOSED');
 CREATE INDEX IF NOT EXISTS idx_incidents_fingerprint_created ON incidents(fingerprint, created_at DESC);
 
 -- 2. Add SUPERSEDED and MANUALLY_REMEDIATED to allowed recommendation statuses

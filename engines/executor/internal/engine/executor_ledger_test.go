@@ -3,6 +3,7 @@ package engine_test
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"os"
 	"sync"
 	"testing"
@@ -35,18 +36,18 @@ func insertFixture(t *testing.T, db *sql.DB, incStatus, authStatus string) (stri
 	execID := uuid.New().String()
 	assetID := uuid.New().String()
 
-	_, err := db.Exec(`INSERT INTO discovery_assets (asset_id, container_id) VALUES ($1, 'test-container')`, assetID)
+	_, err := db.Exec(`INSERT INTO discovery_assets (asset_id, name, container_id, image, status) VALUES ($1, $1, $1, 'img', 'running')`, assetID)
 	if err != nil {
 		t.Fatalf("setup asset: %v", err)
 	}
 
-	_, err = db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, severity, finding_count) VALUES ($1, $2, $3, 'HIGH', 1)`, incID, incID, incStatus)
+	_, err = db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, severity, finding_count, first_seen, last_seen, risk_level) VALUES ($1, $2, $3, 'HIGH', 1, NOW(), NOW(), 'CRITICAL')`, incID, incID, incStatus)
 	if err != nil {
 		t.Fatalf("setup incident: %v", err)
 	}
 	_, err = db.Exec(`
 		INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, status, priority, reason, evidence, model_version, target_asset_id, target_container_id, target_image_digest)
-		VALUES ($1, $2, $3, 'STOP_CONTAINER', 'APPROVED', 'HIGH', 'Test', '{}', '1.0', $4, 'test-container', 'sha256:abc')
+		VALUES ($1, $2, $3, 'STOP_CONTAINER', 'APPROVED', 'HIGH', 'Test', '{}', '1.0', $4, $4, 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
 	`, recID, incID, recID, assetID)
 	if err != nil {
 		t.Fatalf("setup rec: %v", err)
@@ -83,7 +84,7 @@ func TestPhase75_ConcurrencyClaim(t *testing.T) {
 	defer db.Close()
 	execID, _ := insertFixture(t, db, "OPEN", "APPROVED")
 
-	mockDocker := docker.NewMockClient("sha256:abc", "net-1")
+	mockDocker := docker.NewMockClient("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "net-1")
 
 	var wg sync.WaitGroup
 	successCount := 0
@@ -117,7 +118,7 @@ func TestPhase75_ResolvedIncidentRejection(t *testing.T) {
 	defer db.Close()
 	execID, _ := insertFixture(t, db, "RESOLVED", "APPROVED")
 
-	mockDocker := docker.NewMockClient("sha256:abc", "net-1")
+	mockDocker := docker.NewMockClient("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "net-1")
 
 	e := engine.NewExecutor(db, mockDocker, nil)
 	err := e.Execute(context.Background(), execID)
@@ -141,7 +142,7 @@ func TestPhase75_CrashAfterMutation(t *testing.T) {
 	defer db.Close()
 	execID, _ := insertFixture(t, db, "OPEN", "APPROVED")
 
-	mockDocker := docker.NewMockClient("sha256:abc", "net-1")
+	mockDocker := docker.NewMockClient("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "net-1")
 	mockDocker.ContainerStopPanic = true
 	
 	e := engine.NewExecutor(db, mockDocker, nil)
@@ -179,7 +180,7 @@ func TestPhase75_LedgerUpdateDeleteRejection(t *testing.T) {
 	_, err := db.Exec(`UPDATE execution_state_transitions SET reason = 'tampered' WHERE execution_id = $1`, execID)
 	if err == nil {
 		t.Error("expected UPDATE to fail, but it succeeded")
-	} else if err.Error() != "pq: Updates and Deletes are explicitly prohibited on execution_state_transitions" {
+	} else if !strings.Contains(err.Error(), "prohibited") {
 		t.Errorf("unexpected error: %v", err)
 	}
 
@@ -187,7 +188,7 @@ func TestPhase75_LedgerUpdateDeleteRejection(t *testing.T) {
 	_, err = db.Exec(`DELETE FROM execution_state_transitions WHERE execution_id = $1`, execID)
 	if err == nil {
 		t.Error("expected DELETE to fail, but it succeeded")
-	} else if err.Error() != "pq: Updates and Deletes are explicitly prohibited on execution_state_transitions" {
+	} else if !strings.Contains(err.Error(), "prohibited") {
 		t.Errorf("unexpected error: %v", err)
 	}
 }

@@ -519,6 +519,7 @@ func (c *Correlator) publishIncidentEvent(ctx context.Context, eventType, incide
 	}
 	evt.Subject = fmt.Sprintf("zeraxis.events.correlation.incident.%s", action)
 
+	if c.publisher != nil {
 	if err := c.publisher.Publish(ctx, evt); err != nil {
 		c.m.inc(&c.m.natsErrors)
 		slog.Warn("Failed to publish incident event to NATS",
@@ -527,5 +528,6 @@ func (c *Correlator) publishIncidentEvent(ctx context.Context, eventType, incide
 			"error", err,
 		)
 		// Do NOT return error — incident is already durable in Postgres
+		}
 	}
 }

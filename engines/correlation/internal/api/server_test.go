@@ -30,10 +30,10 @@ func getDB(t *testing.T) *sql.DB {
 
 func setupRec(t *testing.T, db *sql.DB, status string) string {
 	incID := uuid.New().String()
-	_, _ = db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, risk_level) VALUES ($1, $2, 'OPEN', 'CRITICAL')`, incID, uuid.New().String())
+	_, _ = db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, risk_level, first_seen, last_seen) VALUES ($1, $2, 'OPEN', 'CRITICAL', NOW(), NOW())`, incID, uuid.New().String())
 
 	recID := uuid.New().String()
-	_, _ = db.Exec(`INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, model_version, status) VALUES ($1, $2, $3, 'STOP_CONTAINER', 'v1', $4)`, recID, incID, uuid.New().String(), status)
+	_, _ = db.Exec(`INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, model_version, status, priority, reason, evidence) VALUES ($1, $2, $3, 'STOP_CONTAINER', 'v1', $4, 'HIGH', 'test', '{}')`, recID, incID, uuid.New().String(), status)
 	return recID
 }
 

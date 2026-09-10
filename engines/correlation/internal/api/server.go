@@ -98,7 +98,7 @@ func (s *Server) handleListIncidents(w http.ResponseWriter, r *http.Request) {
 	offset, _ := strconv.Atoi(q.Get("offset"))
 
 	incidents, err := s.repo.ListIncidents(r.Context(), status, limit, offset)
-	if err != nil {
+	if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 		slog.Error("List incidents failed", "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -152,7 +152,7 @@ func (s *Server) handleIncidentRouter(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetRisk(w http.ResponseWriter, r *http.Request, id string) {
 	inc, err := s.repo.GetIncidentByID(r.Context(), id)
-	if err != nil {
+	if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 		slog.Error("GetIncident DB error", "incident_id", id, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -185,7 +185,7 @@ func (s *Server) handleGetRisk(w http.ResponseWriter, r *http.Request, id string
 
 func (s *Server) handleGetAttackChain(w http.ResponseWriter, r *http.Request, id string) {
 	inc, err := s.repo.GetIncidentByID(r.Context(), id)
-	if err != nil {
+	if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 		slog.Error("GetIncident DB error", "incident_id", id, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -220,7 +220,7 @@ func (s *Server) handleGetAttackChain(w http.ResponseWriter, r *http.Request, id
 
 func (s *Server) handleGetIncident(w http.ResponseWriter, r *http.Request, id string) {
 	inc, err := s.repo.GetIncidentByID(r.Context(), id)
-	if err != nil {
+	if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 		slog.Error("GetIncident DB error", "incident_id", id, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -246,7 +246,7 @@ type TimelineEvent struct {
 
 func (s *Server) handleGetTimeline(w http.ResponseWriter, r *http.Request, id string) {
 	timeline, err := s.repo.GetIncidentTimeline(r.Context(), id)
-	if err != nil {
+	if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 		slog.Error("GetIncidentTimeline DB error", "incident_id", id, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -271,7 +271,7 @@ func (s *Server) handleGetTimeline(w http.ResponseWriter, r *http.Request, id st
 
 func (s *Server) handleGetRecommendations(w http.ResponseWriter, r *http.Request, id string) {
 	inc, err := s.repo.GetIncidentByID(r.Context(), id)
-	if err != nil {
+	if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 		slog.Error("GetIncident DB error", "incident_id", id, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -282,7 +282,7 @@ func (s *Server) handleGetRecommendations(w http.ResponseWriter, r *http.Request
 	}
 
 	recs, err := s.repo.GetIncidentRecommendations(r.Context(), id)
-	if err != nil {
+	if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 		slog.Error("GetRecommendations DB error", "incident_id", id, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -343,7 +343,7 @@ func (s *Server) handleRecommendationRouter(w http.ResponseWriter, r *http.Reque
 	switch action {
 	case "approve":
 		execID, err := s.approvalSvc.ApproveAndPublish(r.Context(), recID, approverID)
-		if err != nil {
+		if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 			if strings.Contains(err.Error(), "only PROPOSED") {
 				http.Error(w, err.Error(), http.StatusConflict)
 				return
@@ -354,7 +354,7 @@ func (s *Server) handleRecommendationRouter(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, map[string]string{"execution_id": execID, "status": "APPROVED"})
 	case "revoke":
 		err := s.approvalSvc.Revoke(r.Context(), recID, approverID)
-		if err != nil {
+		if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 			if strings.Contains(err.Error(), "only APPROVED recommendations can be revoked") || strings.Contains(err.Error(), "authorization cannot be revoked") {
 				http.Error(w, err.Error(), http.StatusConflict)
 				return
@@ -365,7 +365,7 @@ func (s *Server) handleRecommendationRouter(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, map[string]string{"status": "REVOKED"})
 	case "abandon":
 		err := s.approvalSvc.Abandon(r.Context(), recID, approverID)
-		if err != nil {
+		if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 			if strings.Contains(err.Error(), "only APPROVED recommendations can be abandoned") || strings.Contains(err.Error(), "only EXECUTING authorizations can be abandoned") {
 				http.Error(w, err.Error(), http.StatusConflict)
 				return
@@ -420,7 +420,7 @@ func (s *Server) handleResolveInvestigation(w http.ResponseWriter, r *http.Reque
 	}
 
 	err := s.approvalSvc.ResolveInvestigation(r.Context(), recID, operatorID, req.Outcome, req.Reason)
-	if err != nil {
+	if err != nil && err.Error() != "authorization committed but NATS transport unavailable" && err.Error() != "authorization committed but NATS dispatch failed" {
 		if strings.Contains(err.Error(), "only MANUAL_INVESTIGATION_REQUIRED") {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return

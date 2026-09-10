@@ -236,7 +236,7 @@ func (r *Repository) CreateIncidentWithFinding(ctx context.Context, inc *models.
 			incident_id, fingerprint, status, asset_id, container_id, image_digest,
 			severity, finding_count, first_seen, last_seen, created_at, updated_at
 		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW(),NOW())
-		ON CONFLICT (fingerprint) DO UPDATE SET 
+		ON CONFLICT (fingerprint) WHERE status NOT IN ('RESOLVED', 'CLOSED') DO UPDATE SET 
 			last_seen = GREATEST(incidents.last_seen, EXCLUDED.last_seen),
 			updated_at = NOW()
 		RETURNING incident_id
