@@ -39,10 +39,10 @@ func TestExecutionIdentityBinding(t *testing.T) {
 	ctx := context.Background()
 
 	incID1 := uuid.New().String()
-	db.Exec("INSERT INTO incidents (incident_id, fingerprint, status, risk_level) VALUES ($1, 'f1', 'OPEN', 'CRITICAL')", incID1)
+	db.Exec("INSERT INTO incidents (incident_id, fingerprint, status, risk_level, first_seen, last_seen) VALUES ($1, 'f1', 'OPEN', 'CRITICAL', NOW(), NOW())", incID1)
 	
 	recID1 := uuid.New().String()
-	db.Exec("INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, target_container_id, model_version, status) VALUES ($1, $2, 'fp1', 'STOP_CONTAINER', 'container1', 'v1', 'APPROVED')", recID1, incID1)
+	db.Exec("INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, target_container_id, model_version, status, priority, reason, evidence) VALUES ($1, $2, 'fp1', 'STOP_CONTAINER', 'container1', 'v1', 'APPROVED', 'HIGH', 'test reason', '{}')", recID1, incID1)
 	
 	execID := uuid.New().String()
 	db.Exec("INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status) VALUES ($1, $2, 'sys', 'EXECUTED')", execID, recID1)
@@ -51,10 +51,10 @@ func TestExecutionIdentityBinding(t *testing.T) {
 
 	// Create a completely unrelated incident and recommendation
 	incID2 := uuid.New().String()
-	db.Exec("INSERT INTO incidents (incident_id, fingerprint, status, risk_level) VALUES ($1, 'f2', 'OPEN', 'CRITICAL')", incID2)
+	db.Exec("INSERT INTO incidents (incident_id, fingerprint, status, risk_level, first_seen, last_seen) VALUES ($1, 'f2', 'OPEN', 'CRITICAL', NOW(), NOW())", incID2)
 	
 	recID2 := uuid.New().String()
-	db.Exec("INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, target_container_id, model_version, status) VALUES ($1, $2, 'fp2', 'STOP_CONTAINER', 'container2', 'v1', 'APPROVED')", recID2, incID2)
+	db.Exec("INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, target_container_id, model_version, status, priority, reason, evidence) VALUES ($1, $2, 'fp2', 'STOP_CONTAINER', 'container2', 'v1', 'APPROVED', 'HIGH', 'test reason', '{}')", recID2, incID2)
 
 	// Try to resolve the UNRELATED incident using the old execution_id
 	// But Phase 7.6 only uses the execution_id to derive the lineage.

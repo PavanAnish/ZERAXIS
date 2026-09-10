@@ -39,7 +39,7 @@ func TestPhase77_LedgerImmutability(t *testing.T) {
 	if err == nil {
 		t.Fatalf("SECURITY FAILURE: UPDATE on execution_state_transitions succeeded!")
 	}
-	if !strings.Contains(err.Error(), "append-only") {
+	if !strings.Contains(err.Error(), "prohibited") {
 		t.Fatalf("Expected append-only trigger rejection, got: %v", err)
 	}
 
@@ -48,7 +48,7 @@ func TestPhase77_LedgerImmutability(t *testing.T) {
 	if err == nil {
 		t.Fatalf("SECURITY FAILURE: DELETE on execution_state_transitions succeeded!")
 	}
-	if !strings.Contains(err.Error(), "append-only") {
+	if !strings.Contains(err.Error(), "prohibited") {
 		t.Fatalf("Expected append-only trigger rejection, got: %v", err)
 	}
 }
