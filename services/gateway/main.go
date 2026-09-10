@@ -98,3 +98,34 @@ func (rw *responseWriter) WriteHeader(code int) {
 	rw.status = code
 	rw.ResponseWriter.WriteHeader(code)
 }
+
+func setupSecureProxy(mux *http.ServeMux, pathPrefix, targetURL string) {
+	target, err := url.Parse(targetURL)
+	if err != nil {
+		slog.Error("Invalid target URL", "url", targetURL, "error", err)
+		return
+	}
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	
+	originalDirector := proxy.Director
+	proxy.Director = func(req *http.Request) {
+		originalDirector(req)
+		
+		// Authenticate and inject
+		// In a real system, this would be IAP or OAuth. For the lab, we use Basic Auth.
+		user, _, ok := req.BasicAuth()
+		if ok {
+			req.Header.Set("X-Forwarded-User", user)
+		} else {
+			req.Header.Set("X-Forwarded-User", "")
+		}
+		
+		// Inject the internal secret
+		secret := os.Getenv("API_INTERNAL_SECRET")
+		if secret != "" {
+			req.Header.Set("X-Internal-Secret", secret)
+		}
+	}
+	
+	mux.Handle(pathPrefix, proxy)
+}
