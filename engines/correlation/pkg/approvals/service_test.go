@@ -33,15 +33,18 @@ func getDB(t *testing.T) *sql.DB {
 	// Run migrations
 	migrations := []string{
 		"../../migrations/001_incidents.sql",
-		"../../migrations/002_incident_findings.sql",
+		"../../migrations/002_risk_model.sql",
 		"../../migrations/003_recommendations.sql",
 		"../../migrations/004_recommendation_targets.sql",
 		"../../migrations/005_execution_authorizations.sql",
 		"../../migrations/006_execution_results.sql",
 		"../../migrations/007_recommendation_status_update.sql",
+		"../../migrations/008_execution_verification.sql",
+		"../../migrations/009_recovery_lineage.sql",
 		"../../migrations/010_execution_audit_ledger.sql",
 		"../../migrations/011_recommendation_executed_status.sql",
 		"../../migrations/012_recommendation_investigation_status.sql",
+		"../../migrations/013_human_attestations.sql",
 	}
 	for _, m := range migrations {
 		b, err := os.ReadFile(m)
@@ -58,13 +61,13 @@ func getDB(t *testing.T) *sql.DB {
 
 func setupRec(t *testing.T, db *sql.DB, status string) (string, string) {
 	incID := uuid.New().String()
-	_, err := db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, risk_level) VALUES ($1, $2, 'OPEN', 'CRITICAL')`, incID, uuid.New().String())
+	_, err := db.Exec(`INSERT INTO incidents (incident_id, fingerprint, status, first_seen, last_seen) VALUES ($1, $2, 'OPEN', NOW(), NOW())`, incID, uuid.New().String())
 	if err != nil {
 		t.Fatalf("setup inc: %v", err)
 	}
 
 	recID := uuid.New().String()
-	_, err = db.Exec(`INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, model_version, status) VALUES ($1, $2, $3, 'STOP_CONTAINER', 'v1', $4)`, recID, incID, uuid.New().String(), status)
+	_, err = db.Exec(`INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, status, priority, target_asset_id, target_container_id, target_image_digest) VALUES ($1, $2, $3, 'STOP_CONTAINER', $4, 'HIGH', 'asset-1', 'container-1', 'digest-1')`, recID, incID, uuid.New().String(), status)
 	if err != nil {
 		t.Fatalf("setup rec: %v", err)
 	}

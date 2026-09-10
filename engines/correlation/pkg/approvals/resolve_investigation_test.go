@@ -2,43 +2,29 @@ package approvals_test
 
 import (
 	"context"
-	"os"
 	"testing"
 	"database/sql"
 	"github.com/google/uuid"
-	_ "github.com/lib/pq"
 	"github.com/pavanvanish/zeraxis/engines/correlation/pkg/approvals"
 )
 
-func getDB2(t *testing.T) *sql.DB {
-	dbURL := os.Getenv("TEST_DATABASE_URL")
-	if dbURL == "" {
-		dbURL = "postgres://postgres:postgres@localhost:5433/zeraxis?sslmode=disable"
-	}
-	db, err := sql.Open("postgres", dbURL)
-	if err != nil {
-		t.Fatalf("Failed to connect to DB: %v", err)
-	}
-	if err := db.Ping(); err != nil {
-		t.Skipf("DB not available: %v", err)
-		return nil
-	}
-	return db
-}
 
 func setupLineage(t *testing.T, db *sql.DB, status string) (incID, recID, execID string) {
 	incID = uuid.New().String()
 	recID = uuid.New().String()
 	execID = uuid.New().String()
 	
-	db.Exec("INSERT INTO incidents (incident_id, fingerprint, status) VALUES ($1, $2, 'OPEN')", incID, uuid.New().String())
-	db.Exec("INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, status) VALUES ($1, $2, $3, 'STOP_CONTAINER', $4)", recID, incID, uuid.New().String(), status)
-	db.Exec("INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status) VALUES ($1, $2, 'human-1', 'ABANDONED')", execID, recID)
+	_, err := db.Exec("INSERT INTO incidents (incident_id, fingerprint, status, first_seen, last_seen) VALUES ($1, $2, 'OPEN', NOW(), NOW())", incID, uuid.New().String())
+	if err != nil { t.Fatalf("failed to insert incident: %v", err) }
+	_, err = db.Exec("INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, status, priority, target_asset_id, target_container_id, target_image_digest) VALUES ($1, $2, $3, 'STOP_CONTAINER', $4, 'HIGH', 'asset-1', 'container-1', 'digest-1')", recID, incID, uuid.New().String(), status)
+	if err != nil { t.Fatalf("failed to insert recommendation: %v", err) }
+	_, err = db.Exec("INSERT INTO execution_authorizations (execution_id, recommendation_id, approver_id, status) VALUES ($1, $2, 'human-1', 'ABANDONED')", execID, recID)
+	if err != nil { t.Fatalf("failed to insert auth: %v", err) }
 	return
 }
 
 func TestPhase78_AttestationContainsImmutableTargetIdentity(t *testing.T) {
-	db := getDB2(t)
+	db := getDB(t)
 	if db == nil { return }
 	_, recID, _ := setupLineage(t, db, "MANUAL_INVESTIGATION_REQUIRED")
 	
@@ -52,13 +38,13 @@ func TestPhase78_AttestationContainsImmutableTargetIdentity(t *testing.T) {
 }
 
 func TestPhase78_CallerCannotOverrideAttestationTargetIdentity(t *testing.T) {
-	db := getDB2(t)
+	db := getDB(t)
 	if db == nil { return }
 	t.Log("Implicitly verified by Service method signature not accepting target identity")
 }
 
 func TestPhase78_HumanRemediationCreatesNoExecutionResults(t *testing.T) {
-	db := getDB2(t)
+	db := getDB(t)
 	if db == nil { return }
 	_, recID, _ := setupLineage(t, db, "MANUAL_INVESTIGATION_REQUIRED")
 	
@@ -75,7 +61,7 @@ func TestPhase78_HumanRemediationCreatesNoVerifiedEvidence(t *testing.T) {
 }
 
 func TestPhase78_HumanRemediationResolvesIntendedIncidentOnly(t *testing.T) {
-	db := getDB2(t)
+	db := getDB(t)
 	if db == nil { return }
 	incID, recID, _ := setupLineage(t, db, "MANUAL_INVESTIGATION_REQUIRED")
 	
@@ -88,7 +74,7 @@ func TestPhase78_HumanRemediationResolvesIntendedIncidentOnly(t *testing.T) {
 }
 
 func TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterRecommendation(t *testing.T) {
-	db := getDB2(t)
+	db := getDB(t)
 	if db == nil { return }
 	// This tests Executor logic checking for ABANDONED, then creating results, but the recommendation is MANUALLY_REMEDIATED.
 	// In the real system, Executor Tx2 only updates execution_authorizations and execution_results. It NEVER updates incident_recommendations anyway.
@@ -104,7 +90,7 @@ func TestPhase78_LateOldExecutorCannotAffectNewRecommendation(t *testing.T) {
 }
 
 func TestPhase78_SafeToRetryCreatesFreshRecommendationIdentity(t *testing.T) {
-	db := getDB2(t)
+	db := getDB(t)
 	if db == nil { return }
 	incID, recID, _ := setupLineage(t, db, "MANUAL_INVESTIGATION_REQUIRED")
 	
@@ -125,7 +111,7 @@ func TestPhase78_ConcurrentHumanResolutionVsLateExecutor(t *testing.T) {
 }
 
 func TestPhase78_RepeatedHumanResolution(t *testing.T) {
-	db := getDB2(t)
+	db := getDB(t)
 	if db == nil { return }
 	_, recID, _ := setupLineage(t, db, "MANUAL_INVESTIGATION_REQUIRED")
 	
@@ -146,7 +132,7 @@ func TestPhase78_QuarantineAssetActualNetworkVerification(t *testing.T) {
 }
 
 func TestPhase78_LedgerRecordsHumanVsExecutorActorTypesCorrectly(t *testing.T) {
-	db := getDB2(t)
+	db := getDB(t)
 	if db == nil { return }
 	_, recID, execID := setupLineage(t, db, "MANUAL_INVESTIGATION_REQUIRED")
 	
