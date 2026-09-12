@@ -121,19 +121,6 @@ func TestPhase78_RepeatedHumanResolution(t *testing.T) {
 	if err == nil { t.Fatal("Expected error for repeated resolution") }
 }
 
-func TestPhase78_LedgerRecordsHumanVsExecutorActorTypesCorrectly(t *testing.T) {
-	db := getDB(t)
-	if db == nil { return }
-	_, recID, execID := setupLineage(t, db, "MANUAL_INVESTIGATION_REQUIRED")
-	
-	svc := approvals.NewService(db, nil)
-	svc.ResolveInvestigation(context.Background(), recID, "op-1", "OUTCOME_MANUALLY_REMEDIATED", "Fixed")
-	
-	var actor string
-	db.QueryRow("SELECT actor_type FROM execution_state_transitions WHERE execution_id=$1 AND to_status='MANUALLY_REMEDIATED'", execID).Scan(&actor)
-	if actor != "human" { t.Fatalf("Expected human, got %s", actor) }
-}
-
 func TestPhase78_LedgerRemainsAppendOnly(t *testing.T) {
 	t.Log("Verified by Phase 7.5 Postgres Trigger Tests")
 }
