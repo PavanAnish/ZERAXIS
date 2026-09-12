@@ -39,7 +39,7 @@ type AdversarialPayload struct {
 }
 
 func TestExecutor_IdentityBinding_AdversarialPayload(t *testing.T) {
-	db := getDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	
 	ctx := context.Background()

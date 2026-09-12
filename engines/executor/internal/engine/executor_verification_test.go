@@ -76,7 +76,7 @@ func queryVerification(t *testing.T, db *sql.DB, execID string) (status, verStat
 // TestVerification_Success: mutation succeeds, inspect returns correct ID + digest + "exited".
 // Expected: EXECUTED + VERIFIED.
 func TestVerification_Success(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -109,7 +109,7 @@ func TestVerification_Success(t *testing.T) {
 // TestVerification_RunningState: mutation succeeds, container is still "running".
 // Expected: EXECUTED + FAILED.
 func TestVerification_RunningState(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -142,7 +142,7 @@ func TestVerification_RunningState(t *testing.T) {
 // TestVerification_RestartingState: container state is "restarting".
 // Expected: EXECUTED + FAILED.
 func TestVerification_RestartingState(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -172,7 +172,7 @@ func TestVerification_RestartingState(t *testing.T) {
 // TestVerification_DigestMismatch: inspect returns wrong canonical digest.
 // Expected: EXECUTED + FAILED.
 func TestVerification_DigestMismatch(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -234,7 +234,7 @@ func TestVerification_DigestMismatch(t *testing.T) {
 // B has the correct digest and is exited. Expected: EXECUTED + FAILED.
 // This proves correct image digest alone does not satisfy verification.
 func TestVerification_ContainerIDMismatch(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -275,7 +275,7 @@ func TestVerification_ContainerIDMismatch(t *testing.T) {
 // TestVerification_InspectFailure: InspectContainer returns an error post-mutation.
 // Expected: EXECUTED + FAILED.
 func TestVerification_InspectFailure(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -312,7 +312,7 @@ func TestVerification_InspectFailure(t *testing.T) {
 // TestVerification_MultipleRepoDigests: Docker returns multiple RepoDigests.
 // One canonically matches target. Expected: EXECUTED + VERIFIED.
 func TestVerification_MultipleRepoDigests(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -351,7 +351,7 @@ func TestVerification_MultipleRepoDigests(t *testing.T) {
 // RepoDigests don't contain target. Expected: pre-mutation DENY (not VERIFICATION_FAILED).
 // This test proves ImageID is never used as verification identity.
 func TestVerification_ImageIDNegative(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -390,7 +390,7 @@ func TestVerification_ImageIDNegative(t *testing.T) {
 // This test validates event routing logic without requiring a real NATS; it inspects
 // the emitAudit routing by examining the resulting DB state.
 func TestVerification_EventEmission(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -440,7 +440,7 @@ func TestVerification_EventEmission(t *testing.T) {
 
 // TestVerification_Persistence: verifies all three valid state combinations persist correctly.
 func TestVerification_Persistence(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -523,7 +523,7 @@ func TestVerification_Persistence(t *testing.T) {
 // calls ContainerStop. InspectContainer is called; ContainerStop is called exactly once
 // (for the mutation) and never again during verification.
 func TestVerification_ReadOnlyGuarantee(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -555,7 +555,7 @@ func TestVerification_ReadOnlyGuarantee(t *testing.T) {
 // TestVerification_Idempotency: ensures a completed execution cannot be re-executed.
 // The authorization is in EXECUTING/EXECUTED state; a second Execute() call must DENY.
 func TestVerification_Idempotency(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 

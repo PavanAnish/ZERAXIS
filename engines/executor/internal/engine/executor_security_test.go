@@ -25,7 +25,7 @@ func setupDB(t *testing.T) *sql.DB {
 }
 
 func TestSecurity_OciDigestMismatch(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -64,7 +64,7 @@ func TestSecurity_OciDigestMismatch(t *testing.T) {
 // canonical RepoDigest form (here we store realDigest as target, but mock returns a different
 // digest) cannot authorize. This is the functional negative for ImageID misuse.
 func TestSecurity_ImageID_Negative(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -107,7 +107,7 @@ func TestSecurity_ImageID_Negative(t *testing.T) {
 }
 
 func TestApprovals_ProposedToApproved(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -134,7 +134,7 @@ func TestApprovals_ProposedToApproved(t *testing.T) {
 }
 
 func TestApprovals_AlreadyApproved_Rejected(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -154,7 +154,7 @@ func TestApprovals_AlreadyApproved_Rejected(t *testing.T) {
 }
 
 func TestApprovals_EmptyApprover_Rejected(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -174,7 +174,7 @@ func TestApprovals_EmptyApprover_Rejected(t *testing.T) {
 }
 
 func TestApprovals_MissingRecommendation_Rejected(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 
@@ -214,7 +214,7 @@ func testApproveAndPublish(ctx context.Context, db *sql.DB, recommendationID, ap
 }
 
 func TestConcurrency_DuplicateAuthorization(t *testing.T) {
-	db := setupDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
 

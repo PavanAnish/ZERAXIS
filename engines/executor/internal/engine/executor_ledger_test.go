@@ -80,7 +80,7 @@ func countLedger(t *testing.T, db *sql.DB, execID, toStatus string) int {
 }
 
 func TestPhase75_ConcurrencyClaim(t *testing.T) {
-	db := testDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	execID, _ := insertFixture(t, db, "OPEN", "APPROVED")
 
@@ -114,7 +114,7 @@ func TestPhase75_ConcurrencyClaim(t *testing.T) {
 }
 
 func TestPhase75_ResolvedIncidentRejection(t *testing.T) {
-	db := testDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	execID, _ := insertFixture(t, db, "RESOLVED", "APPROVED")
 
@@ -138,7 +138,7 @@ func TestPhase75_ResolvedIncidentRejection(t *testing.T) {
 }
 
 func TestPhase75_CrashAfterMutation(t *testing.T) {
-	db := testDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	execID, _ := insertFixture(t, db, "OPEN", "APPROVED")
 
@@ -172,7 +172,7 @@ func TestPhase75_CrashAfterMutation(t *testing.T) {
 }
 
 func TestPhase75_LedgerUpdateDeleteRejection(t *testing.T) {
-	db := testDB(t)
+	db := setupTestDB(t)
 	defer db.Close()
 	execID, _ := insertFixture(t, db, "OPEN", "APPROVED")
 

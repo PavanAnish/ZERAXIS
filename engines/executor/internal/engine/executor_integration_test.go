@@ -2,8 +2,7 @@ package engine
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
+		"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -131,7 +130,8 @@ func TestIntegration_DockerNATSExecution(t *testing.T) {
 		t.Skipf("Docker daemon not reachable: %v — SKIPPED", err)
 	}
 
-	db, dbErr := sql.Open("postgres", "postgres://postgres:postgres@localhost:5433/zeraxis?sslmode=disable")
+	db := setupTestDB(t)
+	var dbErr error
 	if dbErr != nil {
 		t.Skipf("PostgreSQL open failed: %v — SKIPPED", dbErr)
 	}
