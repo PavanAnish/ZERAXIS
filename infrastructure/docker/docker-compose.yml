@@ -251,3 +251,22 @@ services:
       nats:
         condition: service_started
     restart: unless-stopped
+  shield-engine:
+    build:
+      context: ../..
+      dockerfile: engines/shield/Dockerfile
+    networks:
+      - zeraxis-lab
+    ports:
+      - "8094:8094"  # Admission HTTP API
+      - "8095:8095"  # AuthZ plugin
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/zeraxis?sslmode=disable
+      - NATS_URL=nats://nats:4222
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
