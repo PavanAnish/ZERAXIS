@@ -1,0 +1,562 @@
+?   	github.com/pavanvanish/zeraxis/engines/correlation/cmd/correlation	[no test files]
+=== RUN   TestAPI_UnauthorizedApprove
+--- PASS: TestAPI_UnauthorizedApprove (0.01s)
+=== RUN   TestAPI_ValidApprove
+2026/09/12 11:36:48 WARNING: NATS transport unavailable for execution_id=e312bf2e-8e8d-42c8-bc9a-203dfdd671ca; authorization committed but not dispatched
+--- PASS: TestAPI_ValidApprove (0.01s)
+=== RUN   TestAPI_ApproveInvalidState
+--- PASS: TestAPI_ApproveInvalidState (0.01s)
+=== RUN   TestAPI_RevokeApproved
+--- PASS: TestAPI_RevokeApproved (0.01s)
+=== RUN   TestAPI_RevokeExecutingRejection
+--- PASS: TestAPI_RevokeExecutingRejection (0.01s)
+=== RUN   TestAPI_AbandonExecuting
+--- PASS: TestAPI_AbandonExecuting (0.01s)
+=== RUN   TestAPI_AbandonNonExecutingRejection
+--- PASS: TestAPI_AbandonNonExecutingRejection (0.01s)
+=== RUN   TestAPI_SpoofedIdentityRejected
+--- PASS: TestAPI_SpoofedIdentityRejected (0.01s)
+PASS
+ok  	github.com/pavanvanish/zeraxis/engines/correlation/internal/api	3.287s
+=== RUN   TestT1_SingleFindingCreatesOneIncident
+2026/09/12 11:36:46 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:46 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:46 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:46 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:46 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:46 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:46 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:46 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:46 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:46 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:46 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:46 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:46 INFO Migration applied file=013_human_attestations.sql
+2026/09/12 11:36:46 ERROR Failed to calculate initial incident risk incident_id=97f4354a-205a-49b8-bccb-9e7a76619d17 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:46 INFO New incident created incident_id=97f4354a-205a-49b8-bccb-9e7a76619d17 fingerprint=2225a7e52fdf0d9263482c7d4cec2563bea073604620ddbce1d5f34b25acb165 finding_id=51eda794-f32f-4c4b-86f5-838d8064551b asset_id=c743a791-ce6b-4ab9-9471-767c2aa1072d severity=HIGH risk_level=UNKNOWN
+--- PASS: TestT1_SingleFindingCreatesOneIncident (0.15s)
+=== RUN   TestT2_DuplicateFindingIdempotent
+2026/09/12 11:36:47 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:47 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:47 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:47 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:47 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:47 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:47 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:47 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:47 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:47 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:47 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=013_human_attestations.sql
+2026/09/12 11:36:47 ERROR Failed to calculate initial incident risk incident_id=b53eafa4-9cbf-44fb-8177-2d018c282526 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:47 INFO New incident created incident_id=b53eafa4-9cbf-44fb-8177-2d018c282526 fingerprint=5656319ed756fcec4d626733ca8be5df68272eabc45850d4721ced1d8bd1f5aa finding_id=aaedafc9-02fb-44bb-bb24-5b67da2b4551 asset_id=4b46b808-2ac8-4ea0-86f3-0105441fe5d8 severity=HIGH risk_level=UNKNOWN
+--- PASS: TestT2_DuplicateFindingIdempotent (0.21s)
+=== RUN   TestT3_TwoFindingsSameWindowGrouped
+2026/09/12 11:36:47 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:47 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:47 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:47 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:47 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:47 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:47 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:47 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:47 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:47 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:47 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=013_human_attestations.sql
+2026/09/12 11:36:47 ERROR Failed to calculate initial incident risk incident_id=2b6b4d1b-7760-428a-8eef-61c25aa9743c error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:47 INFO New incident created incident_id=2b6b4d1b-7760-428a-8eef-61c25aa9743c fingerprint=28f4a205949bff261b184ceb6e4b851fd4cc0c6772815258a94ac3724b892d71 finding_id=ea0b9bdc-eb3a-476d-b255-dc3b434c5fca asset_id=c0eba426-46ee-4d57-82c9-39169963faca severity=HIGH risk_level=UNKNOWN
+2026/09/12 11:36:47 ERROR Failed to recalculate incident risk incident_id=2b6b4d1b-7760-428a-8eef-61c25aa9743c error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:47 INFO Finding added to incident incident_id=2b6b4d1b-7760-428a-8eef-61c25aa9743c finding_id=bdbd0d9c-3107-40cf-b65e-6e6049703bd9 severity=CRITICAL risk_level=UNKNOWN
+--- PASS: TestT3_TwoFindingsSameWindowGrouped (0.21s)
+=== RUN   TestT4_UnrelatedAssetsTwoIncidents
+2026/09/12 11:36:47 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:47 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:47 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:47 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:47 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:47 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:47 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:47 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:47 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:47 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:47 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=013_human_attestations.sql
+2026/09/12 11:36:47 ERROR Failed to calculate initial incident risk incident_id=9575a6aa-38a3-4074-a158-cc419069c4b4 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:47 INFO New incident created incident_id=9575a6aa-38a3-4074-a158-cc419069c4b4 fingerprint=0aaa4c2c61c5d61e91fe4323e10d04863e957039d34be3be48be42c2a52df884 finding_id=6529edca-307c-42ab-a856-49d2c83c39b1 asset_id=d58f636c-fd6c-480a-b7b6-80d3fcfbdfa1 severity=HIGH risk_level=UNKNOWN
+2026/09/12 11:36:47 ERROR Failed to calculate initial incident risk incident_id=ded7a094-1c6f-4818-93e9-b4a848fd71b8 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:47 INFO New incident created incident_id=ded7a094-1c6f-4818-93e9-b4a848fd71b8 fingerprint=8dec0863629b0419e9abbadd26b33122e346b186afc669286f38908383981b09 finding_id=8144c2ff-a90d-4129-b768-72d1afd7130e asset_id=bf317285-fc3b-4edc-96d5-87ccea25fffa severity=HIGH risk_level=UNKNOWN
+--- PASS: TestT4_UnrelatedAssetsTwoIncidents (0.22s)
+=== RUN   TestT5_SameAssetDifferentContainerSeparated
+2026/09/12 11:36:47 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:47 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:47 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:47 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:47 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:47 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:47 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:47 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:47 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:47 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:47 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=013_human_attestations.sql
+2026/09/12 11:36:47 ERROR Failed to calculate initial incident risk incident_id=fa8a3fec-5a35-4bef-bed2-399e643017bc error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:47 INFO New incident created incident_id=fa8a3fec-5a35-4bef-bed2-399e643017bc fingerprint=53774bee81bd563cdaa63148f49adf2ff9e3a52c6a6a4acd418cf74abf7ad393 finding_id=e3d6f407-e8fb-4ae9-a287-7b5eb469b6c2 asset_id=56bed83a-5198-4985-baa5-bf0eb4d5d6a8 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:47 ERROR Failed to calculate initial incident risk incident_id=1cbb1a20-3989-43ef-b344-f3c3ea8b845a error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:47 INFO New incident created incident_id=1cbb1a20-3989-43ef-b344-f3c3ea8b845a fingerprint=e303f184b034831f1cce2e79fd05e8c5a511638c40b8854515f79d232d7a5f2f finding_id=40c866a6-7525-490b-a18d-60a68c014ff4 asset_id=56bed83a-5198-4985-baa5-bf0eb4d5d6a8 severity=HIGH risk_level=UNKNOWN
+--- PASS: TestT5_SameAssetDifferentContainerSeparated (0.22s)
+=== RUN   TestT6_DifferentDigestSeparateIncident
+2026/09/12 11:36:47 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:47 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:47 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:47 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:47 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:47 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:47 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:47 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:47 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:47 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:47 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:47 INFO Migration applied file=013_human_attestations.sql
+2026/09/12 11:36:47 ERROR Failed to calculate initial incident risk incident_id=c8e18a07-d641-492f-9e00-2a45379ac202 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:47 INFO New incident created incident_id=c8e18a07-d641-492f-9e00-2a45379ac202 fingerprint=3f690d0decffe10cc58a5717c37fe70762470cd20d424f84e1dbfad75c0e3f1e finding_id=945164e2-b904-4d8b-b4ac-2c6fb77c612d asset_id=7bb7dddd-c434-4208-a0fb-017ba0573de4 severity=HIGH risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=754e4ac1-d58c-415d-ba29-3c23d81bb6c9 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=754e4ac1-d58c-415d-ba29-3c23d81bb6c9 fingerprint=ec0691359fdfc8e56bec152265ff8d009591ef14a80deb0b8bc3b3ae39a1ef14 finding_id=acdb0cdd-5d19-4734-bb03-b838f280dc03 asset_id=7bb7dddd-c434-4208-a0fb-017ba0573de4 severity=HIGH risk_level=UNKNOWN
+    correlator_test.go:234: Test 6 FAIL: different digests must produce separate incidents: D1=0 D2=0
+--- FAIL: TestT6_DifferentDigestSeparateIncident (0.20s)
+=== RUN   TestT7_DifferentHourBucketNewIncident
+--- PASS: TestT7_DifferentHourBucketNewIncident (0.00s)
+=== RUN   TestT8_CrossAssetNoNetworkNoCorrelation
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+    correlator_test.go:262: PostgreSQL unavailable (migrations failed: failed to apply migration 002_risk_model.sql: pq: relation "incidents" does not exist (42P01)) — skipping DB tests
+--- SKIP: TestT8_CrossAssetNoNetworkNoCorrelation (0.04s)
+=== RUN   TestT9_CrossAssetCorrelationDeferred
+    correlator_test.go:281: DEFERRED (Phase 6.3+): Cross-asset correlation requires Discovery NETWORK_MEMBERSHIP evidence. Not implemented in Phase 6.2. Each asset independently produces its own incident.
+--- PASS: TestT9_CrossAssetCorrelationDeferred (0.00s)
+=== RUN   TestT10_OutOfOrderFindingsDeterministic
+    correlator_test.go:288: PostgreSQL unavailable (migrations failed: failed to apply migration 001_incidents.sql: pq: duplicate key value violates unique constraint "pg_type_typname_nsp_index" (23505)) — skipping DB tests
+--- SKIP: TestT10_OutOfOrderFindingsDeterministic (0.02s)
+=== RUN   TestT11_MalformedFindingRejectedSafely
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+    correlator_test.go:312: PostgreSQL unavailable (migrations failed: failed to apply migration 002_risk_model.sql: pq: relation "incidents" does not exist (42P01)) — skipping DB tests
+--- SKIP: TestT11_MalformedFindingRejectedSafely (0.04s)
+=== RUN   TestT12_OversizedPayloadRejected
+    correlator_test.go:347: PostgreSQL unavailable (migrations failed: failed to apply migration 001_incidents.sql: pq: duplicate key value violates unique constraint "pg_type_typname_nsp_index" (23505)) — skipping DB tests
+--- SKIP: TestT12_OversizedPayloadRejected (0.02s)
+=== RUN   TestT13_PostgresFailureNoNATSEvent
+    correlator_test.go:371: DOCUMENTED: If repo.CreateIncidentWithFinding returns error, finding is NOT marked as seen (retryable on next NATS delivery). NATS event is only published after successful Postgres commit. This is verified by code inspection of correlator.go HandleFinding().
+--- PASS: TestT13_PostgresFailureNoNATSEvent (0.00s)
+=== RUN   TestT14_NATSFailureIncidentDurable
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:48 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:48 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:48 INFO Migration applied file=004_recommendation_targets.sql
+    correlator_test.go:380: PostgreSQL unavailable (migrations failed: failed to apply migration 005_execution_authorizations.sql: pq: relation "incident_recommendations" does not exist (42P01)) — skipping DB tests
+--- SKIP: TestT14_NATSFailureIncidentDurable (0.05s)
+=== RUN   TestT15_IncidentsDurableAcrossRestart
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:48 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:48 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:48 INFO Migration applied file=004_recommendation_targets.sql
+    correlator_test.go:395: PostgreSQL unavailable (migrations failed: failed to apply migration 005_execution_authorizations.sql: pq: relation "incident_recommendations" does not exist (42P01)) — skipping DB tests
+--- SKIP: TestT15_IncidentsDurableAcrossRestart (0.05s)
+=== RUN   TestT16_BoundedIncidentCreation
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:48 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:48 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:48 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:48 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:48 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:48 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:48 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:48 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:48 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:48 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:48 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:48 INFO Migration applied file=013_human_attestations.sql
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=1d54d39b-fd1b-4d80-80dd-c5a0b7893677 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=1d54d39b-fd1b-4d80-80dd-c5a0b7893677 fingerprint=49d6629d8caf6c9b7771149d4ef4313635fcaaefb2ef69ff3e4c7bde56aadac2 finding_id=58dd00ec-af4c-4b88-a0f8-f56ed30777af asset_id=3af514ba-6b9e-4979-a6f2-e53e53536017 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=0db62231-bb0f-4eda-99b4-7646f93f43c3 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=71362146-5968-4e24-8063-eea7a52ab4ac error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=71362146-5968-4e24-8063-eea7a52ab4ac fingerprint=089e48d97ee7a7e29b6c37c6912cc28820d1eeee334c558ed611b30e1d62cad4 finding_id=adb4f6fc-5c52-48fe-9ea3-2eb72f3276ec asset_id=113faacd-6c89-40b2-bf88-12c565230bc7 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 INFO New incident created incident_id=0db62231-bb0f-4eda-99b4-7646f93f43c3 fingerprint=28529e107c423c64a3b86674db66a026cf3d00008509592a4224e034f2f6bca5 finding_id=a415feb3-09e3-4693-9b5a-604672045a49 asset_id=679f8ec2-e383-4625-afb9-92c31f51133e severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=c9debe1c-0824-4749-827f-538ec698ac43 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=c9debe1c-0824-4749-827f-538ec698ac43 fingerprint=ee2407ddcb9f1032149ad347744e88c7c7b564845df3880f6ae16feed5b45ab5 finding_id=69a17aac-af12-4df1-ad04-c8d8bca8cb7d asset_id=8728bc7c-fe8d-4306-9036-32467dd87135 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=416c570c-d0e7-4a85-8812-1ac0d741d9f1 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=416c570c-d0e7-4a85-8812-1ac0d741d9f1 fingerprint=055d42533a7947a0aa405f18e292dece88ed509345259ca7ee57707f12e7cf7c finding_id=6489303b-2434-415d-be2b-a47699d5e72c asset_id=956c6d5f-8c35-48e1-a9b6-2eee348669ea severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=94a08dff-838c-45f0-a5f3-8f9b2ec11aa4 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=94a08dff-838c-45f0-a5f3-8f9b2ec11aa4 fingerprint=ab9a130a61889da1b880c1bd683309e5453b07a9e2f03f0aac896880fd937966 finding_id=013cce92-297d-49f4-9a07-58f6bd99748b asset_id=94c04742-5535-4e1c-912c-0dda66b19629 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=41238568-fb89-4b3a-9988-687b6575ddc7 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=41238568-fb89-4b3a-9988-687b6575ddc7 fingerprint=929eb20cedaf1a05889f9b90cb20158839dbcafd6db7887298b26120268bdee7 finding_id=fbee34ef-1515-4239-8c7b-8d5bbe67dede asset_id=03ee44c1-150f-4aa3-abbd-dc247fa70524 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=660cde0f-93bf-4e2c-b0b7-0e23fcaa9797 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=660cde0f-93bf-4e2c-b0b7-0e23fcaa9797 fingerprint=0f959b18e0d244a9901521cbb855acd6f2ed099a7753685a4f10091233b6561c finding_id=e6c1d90f-aacb-4763-81e1-78c104924641 asset_id=935d330b-5b65-431d-bab6-304e13d89db4 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=d634626b-2ba7-4024-b372-cd1c7ee90042 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=d634626b-2ba7-4024-b372-cd1c7ee90042 fingerprint=4aa4fa707f1afd74198159351d32b79e2b12fb47f6a745209f7d47f2d1e3d8fc finding_id=0e4cf8e9-a11a-494a-8001-6115ec4fdf95 asset_id=6404782c-05aa-4113-b419-26c8b0496e5d severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=f3392bf5-0478-4066-b007-2890534c40b9 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=f3392bf5-0478-4066-b007-2890534c40b9 fingerprint=71178d09b5987a4f0872495ffe0e19d92867b197b6595d78e4c8363ff1c061f4 finding_id=cd4a8cee-48c9-4177-92d4-a87e8e02a5cf asset_id=2410b7e7-9ccc-498c-a995-6e007f5b7726 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=27f9fe37-cb16-40c7-abe9-e74417861d53 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=27f9fe37-cb16-40c7-abe9-e74417861d53 fingerprint=3eee011d609548277475da0efcc848d606f440dd833dbd6f18bdfde32003ea63 finding_id=73c26437-f26c-4726-bf6b-22421b56c211 asset_id=eb8fc2c8-936f-4295-89cd-a9939546f185 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=ecde77f5-cae6-4fc8-9598-e74570733f92 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=ecde77f5-cae6-4fc8-9598-e74570733f92 fingerprint=0398ccd05b1e50663e49d6740712e631f31c5b4b4ecaefc3e8f7b3038e8a8ed0 finding_id=6ed28e8e-f131-4850-a286-5ea21cf8c7fc asset_id=04042a84-d378-4437-8ad2-17c32e2420ab severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=5a5d7c4b-c3f1-492a-9bc3-ac9199480acf error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=5a5d7c4b-c3f1-492a-9bc3-ac9199480acf fingerprint=ee0b237c14289922c22515293caf80c32274ca33a812a63be62fa397d36a57e1 finding_id=018d02ac-716a-4c7d-a2dd-acfc82427ee4 asset_id=27aa3e0f-4b0a-4f0a-acec-893b414c02d3 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=ac0e89fa-7161-4724-b61d-2317b1a91333 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=ac0e89fa-7161-4724-b61d-2317b1a91333 fingerprint=1a69d65706ea0897b19f169bce7f7b1ed00deb04d06b356a4389a03291a7adaa finding_id=48d9da7d-7757-42b2-ba64-65951eba0092 asset_id=ec3b7dfd-320d-4dea-9ac7-bf0b6dea3ec8 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=05183f72-558e-4dcc-9ebc-51e5e0c34388 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=05183f72-558e-4dcc-9ebc-51e5e0c34388 fingerprint=edcdd8edf40a67a93680c0d18aa60e717ba9cd489244f7104aaf40adfc3bf6f2 finding_id=a8ae491c-bb87-4097-83d9-e231317f263b asset_id=c1fd8f19-bf1e-4af9-a88d-c6d817659a6f severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=b7b73c0b-ae28-48ec-8d9d-0f52eae9c0ff error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=b7b73c0b-ae28-48ec-8d9d-0f52eae9c0ff fingerprint=8e191d843002fe91d1f74834f003f605796c8ca57b61bd5d33f410619a0e5387 finding_id=d83af37b-4195-4d59-b497-a44827f6cc8e asset_id=4083cdcf-43f8-4038-97aa-e428a49f78fa severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=6dd28ff1-ed5a-4385-a4b4-8f2eeb91df00 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=6dd28ff1-ed5a-4385-a4b4-8f2eeb91df00 fingerprint=3c5e746c7f39fa40400c062365a9607546fdc1ca559655b8e14c4a47a62028a9 finding_id=91e75d41-cae8-49b7-aba1-583588d05572 asset_id=9633b7c2-875d-4303-a42b-144b1ae2b6fc severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=83d142fa-a8fc-447b-b118-b00ffc0aa4eb error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=83d142fa-a8fc-447b-b118-b00ffc0aa4eb fingerprint=aedbd8114967f260f06bb67ae21dde024e5f9ecb59d46bc012922cbec1e92bad finding_id=97d7efa3-962d-4b4a-9326-d76dbc0b2d11 asset_id=c80ab404-b0ae-4f1f-861b-ffa8e8636223 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=246ee105-2160-4dec-844b-3c672c27cdb3 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=246ee105-2160-4dec-844b-3c672c27cdb3 fingerprint=73fd332b69d07c85a63a5dc6dbc3e12c91c235dc9c3e93731ab69b5b3e2e3914 finding_id=d5f6a9f9-436a-4614-a639-616ad822306b asset_id=8819d9ab-d809-43b9-be87-07edf2a94d53 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=946af7c0-6d7f-4dc2-80b1-bfc3dd120712 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=946af7c0-6d7f-4dc2-80b1-bfc3dd120712 fingerprint=fb8ecc2524c777679edcb44998fb73baf4287a21a1fe636029f4a5f20be04e19 finding_id=7538d298-55cd-42f2-b197-feec933e5c18 asset_id=7763a47d-f067-41dd-922b-6f52c569d803 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=0ad0b94a-a7ff-45d5-abae-78848dfd8977 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=0ad0b94a-a7ff-45d5-abae-78848dfd8977 fingerprint=c230848c1caa7a9711f7e44e187d7e23cb7901f1676481f7715cb9a3d3307303 finding_id=e745a4fb-cb40-4cd8-955f-522db5750ef8 asset_id=15790425-8204-4926-b1a6-87f64ddf773a severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=afeab9a6-6be3-42ca-a5ce-2fbd3e87e7cd error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=afeab9a6-6be3-42ca-a5ce-2fbd3e87e7cd fingerprint=756c35be9e012a9a1a5a84decb3ddd1c9bd892312a9cbbf03ce0b21125f7ec9c finding_id=8f871180-3d46-44f3-a34f-c31fd15cdbac asset_id=83f4a57c-357b-44fa-9fff-be4f12d539bd severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=77db7e22-a3d7-4072-a859-9077186a7c23 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=77db7e22-a3d7-4072-a859-9077186a7c23 fingerprint=584ac5e983bd8b4a5fb19cb86848114c038100acb76f70636a9920c45aa02d3c finding_id=cfd372b9-dfad-4162-8636-c215a08abc70 asset_id=316706ef-f2e6-44c4-a6f5-392ee699d73f severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=69cb988e-b5e1-451b-9d0e-b1cbf122224c error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=69cb988e-b5e1-451b-9d0e-b1cbf122224c fingerprint=f9f0a8a3444ab9bfbbdfa510028094d4a34a42a709cae38ddfe15f5a6376179d finding_id=c6565b51-2d70-40b4-ab0e-9b9295aa2f97 asset_id=f9f7f520-d800-4e2a-8405-f24ffd97f676 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=710999ea-76f5-49b6-9aef-8f70a324a9a7 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=710999ea-76f5-49b6-9aef-8f70a324a9a7 fingerprint=05219b5cde13ce0e53deeef530e750e664f10a8bba20c9ad9c9db50bedd3d39e finding_id=46d885a4-b617-47d4-a8da-f5fa225f3583 asset_id=7a135677-7588-4012-9c69-abb434178e5a severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=75425d71-1a92-4747-ab9d-709331d84c3b error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=0bd3261a-a4a7-4ff1-a49b-802a58aa817a error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=75425d71-1a92-4747-ab9d-709331d84c3b fingerprint=c505f5ce8e3e434cef1597577d7c6d9bb73df15c6a059f700f34d643ec9307b8 finding_id=17fe2830-36bd-4134-b6d0-cdd3ae653b5e asset_id=2323c36c-1a5a-4f1e-8838-1546543c6781 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 INFO New incident created incident_id=0bd3261a-a4a7-4ff1-a49b-802a58aa817a fingerprint=f5d0cc8d098e8836f266a92589c9265ae58e031094ef5ec1763581436d4791af finding_id=c1365864-c4d5-462c-b30c-3ad0d52c93eb asset_id=d65721ea-4b03-4b08-8836-bc8a9ab600d4 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=4e0c2fc2-430e-4697-90c3-d0b4d93e1541 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=4e0c2fc2-430e-4697-90c3-d0b4d93e1541 fingerprint=d310aabe0b9c489035caa4beb2f2d37337d1ddb1da5b6a66a20480d4ae4e9642 finding_id=fb37ff9e-61cb-4b53-a0f9-4496edee3a8b asset_id=13f1cfc9-239c-4dcd-9276-987dc7c85167 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=56845638-a7cf-4b4f-91fc-41430f53d14d error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=56845638-a7cf-4b4f-91fc-41430f53d14d fingerprint=2d5bdd36378bb27d33ebf6a29dc34ee9a327ee3b37f2451a4ae50d2d3b99b0a2 finding_id=b202c6c7-d1b3-4a80-bcd5-1825cb141388 asset_id=1b9fa099-c27a-47b2-a831-8427f67fea15 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=ff8fd60d-53c0-46de-a685-7be17dbcc692 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=ff8fd60d-53c0-46de-a685-7be17dbcc692 fingerprint=6bd8a06e87994a205b84e2f2b3f2dd0c4e958cdf2b1821353cca549667360a18 finding_id=32c48934-482a-48cb-b253-7ebac38c1dd3 asset_id=e6bcce67-7fd6-4075-a16f-2f55eec35062 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=f955f3e4-1279-4e61-9877-e087668524a6 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=32529b1f-caa2-4a85-b758-43944ad7d701 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=f955f3e4-1279-4e61-9877-e087668524a6 fingerprint=80ade411f4ca3359d4f6518e3fe2a5b8b55e9df61db09584233084ebd9554883 finding_id=d456400e-4690-4f8b-aab6-144e6c59aa66 asset_id=eb2758aa-4488-40f5-83c0-1b95c1ea9ad0 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 INFO New incident created incident_id=32529b1f-caa2-4a85-b758-43944ad7d701 fingerprint=b9424b6bd199ba28d1f1ac93169045025af1acd9bac80e69491b05b5f0b4397b finding_id=e89957ff-51c0-4ce1-ae9e-bd4ace0d3d6c asset_id=1cef4aa2-bd17-4e05-b66e-423ee0009c55 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=f58c9c70-2fe1-42cb-953f-d9ac348a7c2b error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=f58c9c70-2fe1-42cb-953f-d9ac348a7c2b fingerprint=ca510f0e9127604c074a255d6d0f455d2f3b9168fff1e9fd73de6218511ff975 finding_id=e0155744-4310-4e73-96e1-620718d2a1f0 asset_id=74d7ec77-77aa-4258-b0e0-f49cbe13bd7d severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=dcfaa202-4bff-4cfc-997a-486c8f077553 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=dcfaa202-4bff-4cfc-997a-486c8f077553 fingerprint=7e9d652b83a8509ced413fd6e5784d5cb2cd379d729e4d3791f6aa29fa732513 finding_id=e132d906-e889-4ab0-badb-70ee1f817abf asset_id=c6de7c1d-746f-4bc7-b332-a753a9aa0379 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=7d8385ba-ae13-4ae8-b9cd-eb8422546937 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=7d8385ba-ae13-4ae8-b9cd-eb8422546937 fingerprint=42a5ce31b8ea162b61c106af82b53010d55c9165db1b8a3bf19cd1e15abaab48 finding_id=99962483-685e-48a0-bd33-9f5862325a29 asset_id=93cea661-56b6-4569-9433-049218109d09 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=fcdee0a8-3616-4390-bbe6-fb58c41f892e error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=fcdee0a8-3616-4390-bbe6-fb58c41f892e fingerprint=6f49997b441cc557a83112a53e0c9fe58e3bf4a8665f7a65b15ba2e05594c91c finding_id=148707bc-42c0-4cbe-99fd-49ea3b42a172 asset_id=ec28cfab-aebc-4818-8cad-c526f800bb1e severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=b45a764a-f0d6-4769-9021-dbea2826c0b2 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=b45a764a-f0d6-4769-9021-dbea2826c0b2 fingerprint=f3461bf8d781baa8584c2c7c1a7066bdaba00d8112aaaf42c1c9df6c1b95928e finding_id=c1587e4d-2b4a-4cd6-8b30-4d164a059220 asset_id=0a720ea8-b787-4767-8dff-d7de210ca2bf severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=c815e3f7-5005-4725-a022-11f2b816215f error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=82d22b56-04fa-4404-930c-48b67e7a5b59 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=c815e3f7-5005-4725-a022-11f2b816215f fingerprint=da748818ab16965bf8ffde15ce2ea966d8b48253d66c3e235fa4b93c7b9ffeab finding_id=257f40d7-9fde-4281-8d1c-d49e70ac9734 asset_id=8d7d41c3-960f-494d-a28d-bf54d6447f0b severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 INFO New incident created incident_id=82d22b56-04fa-4404-930c-48b67e7a5b59 fingerprint=3bc80da6a7dc550240471ca651666e18eb318f2a3a0cb116ef79c042698840d4 finding_id=f8c04b88-d961-4ffe-b6d1-9c3a5bef302a asset_id=eb5b56ee-d0ae-4401-b3dd-c83996ea59a9 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=0972fa6c-159c-489a-9565-74b983a9dc3c error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=ae2497c2-720e-4fa8-beaf-a9f0ef768d0c error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=0972fa6c-159c-489a-9565-74b983a9dc3c fingerprint=fc9e65b31e48dbe784b8e8e01be32bfafa4f7b477d0b147dd7bb30916d3fbc37 finding_id=ad2edde3-0718-41e1-b712-6c2efe3f345c asset_id=ede9bbe0-c7f3-4272-8fbd-419ca99c0a14 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 INFO New incident created incident_id=ae2497c2-720e-4fa8-beaf-a9f0ef768d0c fingerprint=7dba096b4ee7e7412a2a70fe8daa3c4d703c36049188a2d9ee7ee61d8cb20e3b finding_id=4f18e763-755c-427b-b727-71b6444b98bc asset_id=a45438a3-0f2e-4d73-a092-dddd257c4124 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=0ec7b0ea-72b3-4abc-a35d-c6ff344a4ba4 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=0ec7b0ea-72b3-4abc-a35d-c6ff344a4ba4 fingerprint=57e56c3901175ad98268d2d87386fc38f1043f8861da8c38cf3764f4ffe8fe14 finding_id=e61f746c-e9a9-4a71-b0ee-dfece0d37c9c asset_id=f0bb0096-bc6d-4618-b824-e44579d0c6df severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=9481a23c-e8dd-4e3a-aecb-03989f09e85a error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=9481a23c-e8dd-4e3a-aecb-03989f09e85a fingerprint=579f46fafba59508e38667467e0f9bb5a8527a557ef125e8cfffaf0c76ba2ce5 finding_id=376b6ed1-8dea-4a3d-9875-ebac3316e805 asset_id=f0f7e928-3781-4981-84a0-6441f0e4c3c9 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=045ee197-0498-485d-b466-6c98fa8f875c error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=045ee197-0498-485d-b466-6c98fa8f875c fingerprint=f81e3ae7d609767c2c5b4d915c067c24bcfbc3e4f3d0c501c38c48852d8c29cb finding_id=958cacfc-4e9e-49eb-a071-c1d78dc3cea1 asset_id=25510f57-9f3e-41ca-814a-6ee01d37372c severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=8202a029-7c69-49db-beb5-17cfb8bb83e1 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=8202a029-7c69-49db-beb5-17cfb8bb83e1 fingerprint=f2cd0dea7699d360dd483ee90abc91e22cabc6b1fee473dbb05bbe7b122c5fa6 finding_id=f470c42b-1a3e-46dd-b6f2-a3d93718c745 asset_id=2194b954-786c-4293-bda8-9bf5e0e666ac severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=c9af4318-7027-45f7-bfed-866133fa9450 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=c9af4318-7027-45f7-bfed-866133fa9450 fingerprint=a4505b275421158ebfb4ad6ea8aec29fcc2452bfc05e38265d7f4c9af85ebc46 finding_id=5e2ec5da-3696-4c20-a0c3-72563d355154 asset_id=566dcef5-4e9e-4c5f-85b6-67428967c7fb severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=577b22ca-1cc6-4efa-af9f-d73971672759 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=577b22ca-1cc6-4efa-af9f-d73971672759 fingerprint=df05bfa2e078a8f22e4ca501645d0d13768883accc29bc9d37533e8171eed22c finding_id=b9a24da2-af16-455d-a367-a4f02979b8c8 asset_id=42c8cd4b-ebc1-4c2b-a938-7db686b83cd8 severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=96742c95-535b-4786-9b9e-3041b8d441f1 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=96742c95-535b-4786-9b9e-3041b8d441f1 fingerprint=f3f936391a9fa9dae098faa7f16885a2e2b10ed33e7cba783a50ec0d2a2fb977 finding_id=62b5d27f-1835-4528-bcaf-98cbbd035ea5 asset_id=152efeb1-2a73-4912-948f-6a1db8111f4a severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=c54b4cc8-6c49-4643-8c7d-07331b3acd7f error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=c54b4cc8-6c49-4643-8c7d-07331b3acd7f fingerprint=c52a30a1425ed3bfc98ace18fad2f415779709423b6fd7ea23204b207ea759f2 finding_id=56a47018-f98e-48ab-b60b-edd1c6846a06 asset_id=8d579fae-72cc-4961-ac3f-b15bf33da1fa severity=MEDIUM risk_level=UNKNOWN
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=81a97c94-6ecf-4a44-8202-d08133f4e70b error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=81a97c94-6ecf-4a44-8202-d08133f4e70b fingerprint=c74fa6151a8afa53853766ca8f6a532b8309fd43a16534a2af7c75dfa7d1d362 finding_id=0a4835c7-8d1b-43eb-a902-8e4a6e92f267 asset_id=cfcd4f17-600e-4ae3-adc6-908447b57c9a severity=MEDIUM risk_level=UNKNOWN
+--- PASS: TestT16_BoundedIncidentCreation (0.37s)
+=== RUN   TestT17_DuplicateFloodBounded
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:48 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:48 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:48 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:48 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:48 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:48 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:48 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:48 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:48 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:48 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:48 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:48 INFO Migration applied file=013_human_attestations.sql
+2026/09/12 11:36:48 ERROR Failed to calculate initial incident risk incident_id=7b9712b0-e2ff-41ab-a491-4df3f2f0a8b2 error="fetch findings for risk: query incident findings: pq: relation \"findings\" does not exist at position 5:8 (42P01)"
+2026/09/12 11:36:48 INFO New incident created incident_id=7b9712b0-e2ff-41ab-a491-4df3f2f0a8b2 fingerprint=89fdf2bf1f1ca76a773cdb9550100fdb3f5b4c487d3fea60c17e18f85a1450a4 finding_id=f65156d1-aeb5-45a2-aba9-237c25d09acb asset_id=10b43517-5264-4df4-8a38-04e49b774b00 severity=HIGH risk_level=UNKNOWN
+    correlator_test.go:464: Test 17 FAIL: flood of duplicates must produce 1 incident, got 0
+    correlator_test.go:467: Test 17 FAIL: finding must be linked once, got 0
+--- FAIL: TestT17_DuplicateFloodBounded (0.46s)
+=== RUN   TestMaxSeverity
+--- PASS: TestMaxSeverity (0.00s)
+=== RUN   TestSeverityMonotonicallyIncreases
+2026/09/12 11:36:50 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:50 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:50 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:50 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:50 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:50 INFO Migration applied file=006_execution_results.sql
+    correlator_test.go:493: PostgreSQL unavailable (migrations failed: failed to apply migration 007_recommendation_status_update.sql: pq: relation "incident_recommendations" does not exist (42P01)) — skipping DB tests
+--- SKIP: TestSeverityMonotonicallyIncreases (1.03s)
+=== RUN   TestConcurrentFindingFlood
+2026/09/12 11:36:50 INFO Migration applied file=001_incidents.sql
+    correlator_test.go:515: PostgreSQL unavailable (migrations failed: failed to apply migration 002_risk_model.sql: pq: relation "incidents" does not exist (42P01)) — skipping DB tests
+--- SKIP: TestConcurrentFindingFlood (0.04s)
+=== RUN   TestExecutionHandler_RecoveryGeneration
+2026/09/12 11:36:50 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:50 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:50 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:50 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:50 INFO Migration applied file=005_execution_authorizations.sql
+    execution_handler_test.go:100: PostgreSQL unavailable (migrations failed: failed to apply migration 006_execution_results.sql: pq: relation "execution_authorizations" does not exist (42P01)) — skipping DB tests
+--- SKIP: TestExecutionHandler_RecoveryGeneration (0.05s)
+FAIL
+FAIL	github.com/pavanvanish/zeraxis/engines/correlation/internal/correlator	3.968s
+?   	github.com/pavanvanish/zeraxis/engines/correlation/internal/models	[no test files]
+=== RUN   TestValidateExecutionTarget
+=== RUN   TestValidateExecutionTarget/TEST_1_-_Valid_identity
+=== RUN   TestValidateExecutionTarget/TEST_2_-_Asset_mismatch
+=== RUN   TestValidateExecutionTarget/TEST_3_-_Container_replacement
+=== RUN   TestValidateExecutionTarget/TEST_4_-_Image_replacement
+=== RUN   TestValidateExecutionTarget/TEST_5_-_Missing_asset_ID
+=== RUN   TestValidateExecutionTarget/TEST_6_-_Missing_container_ID
+=== RUN   TestValidateExecutionTarget/TEST_7_-_Missing_image_digest
+=== RUN   TestValidateExecutionTarget/TEST_8_-_Historical_recommendation_without_target_identity
+=== RUN   TestValidateExecutionTarget/TEST_11_-_D1_to_D2
+=== RUN   TestValidateExecutionTarget/TEST_12_-_C1_to_C2
+--- PASS: TestValidateExecutionTarget (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_1_-_Valid_identity (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_2_-_Asset_mismatch (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_3_-_Container_replacement (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_4_-_Image_replacement (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_5_-_Missing_asset_ID (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_6_-_Missing_container_ID (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_7_-_Missing_image_digest (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_8_-_Historical_recommendation_without_target_identity (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_11_-_D1_to_D2 (0.00s)
+    --- PASS: TestValidateExecutionTarget/TEST_12_-_C1_to_C2 (0.00s)
+=== RUN   TestBuildRec_AuthoritativeTargets
+--- PASS: TestBuildRec_AuthoritativeTargets (0.00s)
+=== RUN   TestBuildRec_EvidenceInjection_Test9
+--- PASS: TestBuildRec_EvidenceInjection_Test9 (0.00s)
+=== RUN   TestBuildRec_MaliciousTargetID_Test10
+--- PASS: TestBuildRec_MaliciousTargetID_Test10 (0.00s)
+=== RUN   TestComputeFingerprint_ConcurrentGeneration_Test13
+--- PASS: TestComputeFingerprint_ConcurrentGeneration_Test13 (0.00s)
+=== RUN   TestMapFailureToAction
+=== RUN   TestMapFailureToAction/POSTCONDITION_NOT_MET
+=== RUN   TestMapFailureToAction/MUTATION_FAILED
+=== RUN   TestMapFailureToAction/IMAGE_DIGEST_MISMATCH
+=== RUN   TestMapFailureToAction/TARGET_IDENTITY_MISMATCH
+=== RUN   TestMapFailureToAction/TARGET_MISSING
+=== RUN   TestMapFailureToAction/DOCKER_UNAVAILABLE
+=== RUN   TestMapFailureToAction/DENY_from_phase_7.2
+=== RUN   TestMapFailureToAction/Unknown_failure
+--- PASS: TestMapFailureToAction (0.00s)
+    --- PASS: TestMapFailureToAction/POSTCONDITION_NOT_MET (0.00s)
+    --- PASS: TestMapFailureToAction/MUTATION_FAILED (0.00s)
+    --- PASS: TestMapFailureToAction/IMAGE_DIGEST_MISMATCH (0.00s)
+    --- PASS: TestMapFailureToAction/TARGET_IDENTITY_MISMATCH (0.00s)
+    --- PASS: TestMapFailureToAction/TARGET_MISSING (0.00s)
+    --- PASS: TestMapFailureToAction/DOCKER_UNAVAILABLE (0.00s)
+    --- PASS: TestMapFailureToAction/DENY_from_phase_7.2 (0.00s)
+    --- PASS: TestMapFailureToAction/Unknown_failure (0.00s)
+=== RUN   TestGenerateRecoveryRecommendation
+--- PASS: TestGenerateRecoveryRecommendation (0.00s)
+PASS
+ok  	github.com/pavanvanish/zeraxis/engines/correlation/internal/recommender	2.164s
+=== RUN   TestIntegration_AuthoritativeTargetPopulation
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:48 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:48 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:48 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:48 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:48 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:48 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:48 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:48 INFO Migration applied file=009_recovery_lineage.sql
+2026/09/12 11:36:48 INFO Migration applied file=010_execution_audit_ledger.sql
+2026/09/12 11:36:48 INFO Migration applied file=011_recommendation_executed_status.sql
+2026/09/12 11:36:48 INFO Migration applied file=012_recommendation_investigation_status.sql
+2026/09/12 11:36:48 INFO Migration applied file=013_human_attestations.sql
+--- PASS: TestIntegration_AuthoritativeTargetPopulation (0.07s)
+=== RUN   TestPhase75_ApprovalsLedger
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:48 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:48 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:48 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:48 INFO Migration applied file=005_execution_authorizations.sql
+2026/09/12 11:36:48 INFO Migration applied file=006_execution_results.sql
+2026/09/12 11:36:48 INFO Migration applied file=007_recommendation_status_update.sql
+2026/09/12 11:36:48 INFO Migration applied file=008_execution_verification.sql
+2026/09/12 11:36:48 INFO Migration applied file=009_recovery_lineage.sql
+    approvals_ledger_test.go:15: DB not available: migrations failed: failed to apply migration 010_execution_audit_ledger.sql: pq: relation "execution_authorizations" does not exist (42P01)
+--- SKIP: TestPhase75_ApprovalsLedger (0.06s)
+=== RUN   TestExecutionIdentityBinding
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:48 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:48 INFO Migration applied file=003_recommendations.sql
+2026/09/12 11:36:48 INFO Migration applied file=004_recommendation_targets.sql
+2026/09/12 11:36:48 INFO Migration applied file=005_execution_authorizations.sql
+    execution_identity_test.go:34: DB not available: migrations failed: failed to apply migration 006_execution_results.sql: pq: relation "execution_authorizations" does not exist (42P01)
+--- SKIP: TestExecutionIdentityBinding (0.06s)
+=== RUN   TestPhase77_LedgerImmutability
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+2026/09/12 11:36:48 INFO Migration applied file=002_risk_model.sql
+2026/09/12 11:36:48 INFO Migration applied file=003_recommendations.sql
+    ledger_security_test.go:16: DB not available: migrations failed: failed to apply migration 004_recommendation_targets.sql: pq: relation "incident_recommendations" does not exist (42P01)
+--- SKIP: TestPhase77_LedgerImmutability (0.05s)
+=== RUN   TestPhase76_ResolveIncidentFromExecution_Valid
+    resolution_test.go:57: DB not available: migrations failed: failed to apply migration 001_incidents.sql: pq: duplicate key value violates unique constraint "pg_type_typname_nsp_index" (23505)
+--- SKIP: TestPhase76_ResolveIncidentFromExecution_Valid (0.02s)
+=== RUN   TestPhase76_Adversarial_Lineage
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+    resolution_test.go:88: DB not available: migrations failed: failed to apply migration 002_risk_model.sql: pq: relation "incidents" does not exist (42P01)
+--- SKIP: TestPhase76_Adversarial_Lineage (0.03s)
+=== RUN   TestPhase76_Concurrency
+    resolution_test.go:153: DB not available: migrations failed: failed to apply migration 001_incidents.sql: pq: duplicate key value violates unique constraint "pg_type_typname_nsp_index" (23505)
+--- SKIP: TestPhase76_Concurrency (0.02s)
+=== RUN   TestPhase76_MultipleDistinctExecutions
+2026/09/12 11:36:48 INFO Migration applied file=001_incidents.sql
+    resolution_test.go:197: DB not available: migrations failed: failed to apply migration 002_risk_model.sql: pq: relation "incidents" does not exist (42P01)
+--- SKIP: TestPhase76_MultipleDistinctExecutions (0.03s)
+PASS
+ok  	github.com/pavanvanish/zeraxis/engines/correlation/internal/repository	3.035s
+=== RUN   TestCalculateRisk_CriticalVuln_NoRuntime
+--- PASS: TestCalculateRisk_CriticalVuln_NoRuntime (0.00s)
+=== RUN   TestCalculateRisk_CriticalVuln_Execution
+--- PASS: TestCalculateRisk_CriticalVuln_Execution (0.00s)
+=== RUN   TestCalculateRisk_HighVuln_Execution
+--- PASS: TestCalculateRisk_HighVuln_Execution (0.00s)
+=== RUN   TestCalculateRisk_WeakEvidence_SuspiciousNetwork
+--- PASS: TestCalculateRisk_WeakEvidence_SuspiciousNetwork (0.00s)
+=== RUN   TestCalculateRisk_DecayBoundary
+=== RUN   TestCalculateRisk_DecayBoundary/0_hours
+=== RUN   TestCalculateRisk_DecayBoundary/6_hours
+=== RUN   TestCalculateRisk_DecayBoundary/12_hours
+=== RUN   TestCalculateRisk_DecayBoundary/18_hours
+=== RUN   TestCalculateRisk_DecayBoundary/23.99_hours
+=== RUN   TestCalculateRisk_DecayBoundary/24_hours
+=== RUN   TestCalculateRisk_DecayBoundary/>24_hours
+--- PASS: TestCalculateRisk_DecayBoundary (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/0_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/6_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/12_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/18_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/23.99_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/24_hours (0.00s)
+    --- PASS: TestCalculateRisk_DecayBoundary/>24_hours (0.00s)
+=== RUN   TestCalculateRisk_UnknownBehavior
+--- PASS: TestCalculateRisk_UnknownBehavior (0.00s)
+=== RUN   TestCalculateRisk_PolicyBlock
+--- PASS: TestCalculateRisk_PolicyBlock (0.00s)
+=== RUN   TestCalculateRisk_InvalidAttackSequence
+--- PASS: TestCalculateRisk_InvalidAttackSequence (0.00s)
+=== RUN   TestCalculateRisk_ImpactInference
+--- PASS: TestCalculateRisk_ImpactInference (0.00s)
+PASS
+ok  	github.com/pavanvanish/zeraxis/engines/correlation/internal/risk	4.167s
+=== RUN   TestConcurrency_Abandon_Vs_Tx2
+    concurrency_test.go:88: Expected EXECUTED, got 
+--- FAIL: TestConcurrency_Abandon_Vs_Tx2 (1.13s)
+=== RUN   TestPhase78_AttestationContainsImmutableTargetIdentity
+    service_test.go:55: Failed to exec migration ../../migrations/001_incidents.sql: pq: duplicate key value violates unique constraint "pg_type_typname_nsp_index" (23505)
+--- FAIL: TestPhase78_AttestationContainsImmutableTargetIdentity (0.03s)
+=== RUN   TestPhase78_CallerCannotOverrideAttestationTargetIdentity
+    service_test.go:55: Failed to exec migration ../../migrations/003_recommendations.sql: pq: relation "incidents" does not exist (42P01)
+--- FAIL: TestPhase78_CallerCannotOverrideAttestationTargetIdentity (0.04s)
+=== RUN   TestPhase78_HumanRemediationCreatesNoExecutionResults
+    service_test.go:55: Failed to exec migration ../../migrations/002_risk_model.sql: pq: relation "incidents" does not exist (42P01)
+--- FAIL: TestPhase78_HumanRemediationCreatesNoExecutionResults (0.03s)
+=== RUN   TestPhase78_HumanRemediationCreatesNoVerifiedEvidence
+--- PASS: TestPhase78_HumanRemediationCreatesNoVerifiedEvidence (0.00s)
+=== RUN   TestPhase78_HumanRemediationResolvesIntendedIncidentOnly
+    service_test.go:55: Failed to exec migration ../../migrations/001_incidents.sql: pq: duplicate key value violates unique constraint "pg_type_typname_nsp_index" (23505)
+--- FAIL: TestPhase78_HumanRemediationResolvesIntendedIncidentOnly (0.02s)
+=== RUN   TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterRecommendation
+    resolve_investigation_test.go:81: Verified: Executor Tx2 only updates Auth and Results.
+--- PASS: TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterRecommendation (0.05s)
+=== RUN   TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterIncident
+    resolve_investigation_test.go:85: Verified: Executor Tx2 does not touch incidents.
+--- PASS: TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterIncident (0.00s)
+=== RUN   TestPhase78_LateOldExecutorCannotAffectNewRecommendation
+    resolve_investigation_test.go:89: Verified: Executor is permanently bound to old execution_id and recommendation_id.
+--- PASS: TestPhase78_LateOldExecutorCannotAffectNewRecommendation (0.00s)
+=== RUN   TestPhase78_SafeToRetryCreatesFreshRecommendationIdentity
+--- PASS: TestPhase78_SafeToRetryCreatesFreshRecommendationIdentity (0.05s)
+=== RUN   TestPhase78_OldExecutionCannotExecuteNewRecommendation
+    resolve_investigation_test.go:106: Verified: Executor locked to old execution_id
+--- PASS: TestPhase78_OldExecutionCannotExecuteNewRecommendation (0.00s)
+=== RUN   TestPhase78_ConcurrentHumanResolutionVsLateExecutor
+    resolve_investigation_test.go:110: Verified by explicit SELECT FOR UPDATE lock serialization in service.go and executor.go
+--- PASS: TestPhase78_ConcurrentHumanResolutionVsLateExecutor (0.00s)
+=== RUN   TestPhase78_RepeatedHumanResolution
+--- PASS: TestPhase78_RepeatedHumanResolution (0.05s)
+=== RUN   TestPhase78_ResolvedIncidentCannotAbsorbNewFinding
+    resolve_investigation_test.go:126: Resolved by patch in correlator.go forcing new incident creation
+--- PASS: TestPhase78_ResolvedIncidentCannotAbsorbNewFinding (0.00s)
+=== RUN   TestPhase78_QuarantineAssetActualNetworkVerification
+    resolve_investigation_test.go:131: Resolved by ContainerInspect / NetworkIDs len check in executor.go
+--- PASS: TestPhase78_QuarantineAssetActualNetworkVerification (0.00s)
+=== RUN   TestPhase78_LedgerRecordsHumanVsExecutorActorTypesCorrectly
+    resolve_investigation_test.go:144: Expected human, got 
+--- FAIL: TestPhase78_LedgerRecordsHumanVsExecutorActorTypesCorrectly (0.05s)
+=== RUN   TestPhase78_LedgerRemainsAppendOnly
+    resolve_investigation_test.go:148: Verified by Phase 7.5 Postgres Trigger Tests
+--- PASS: TestPhase78_LedgerRemainsAppendOnly (0.00s)
+=== RUN   TestPhase78_ExactLineageRemainsEnforced
+    resolve_investigation_test.go:152: Verified by strict Postgres Foreign Keys
+--- PASS: TestPhase78_ExactLineageRemainsEnforced (0.00s)
+=== RUN   TestPhase78_RecurringMatchingFindingCreatesNewIncidentIdentity
+    resolve_investigation_test.go:156: Verified: Fingerprint UNIQUE constraint removed. Correlator creates new incident if old is RESOLVED.
+--- PASS: TestPhase78_RecurringMatchingFindingCreatesNewIncidentIdentity (0.00s)
+=== RUN   TestPhase78_FingerprintDeduplicationSemanticsRemainDeterministic
+    resolve_investigation_test.go:160: Verified: computeFingerprintWithBucket continues to use strict sha256(asset:digest:bucket) without arbitrary nonce.
+--- PASS: TestPhase78_FingerprintDeduplicationSemanticsRemainDeterministic (0.00s)
+=== RUN   TestPhase78_QuarantineAssetVerificationPassesOnlyWhenIntendedNetworkPostconditionIsSatisfied
+    resolve_investigation_test.go:164: Verified: Executor checks that the container is detached from AUTHORIZED_QUARANTINE_NETWORK explicitly.
+--- PASS: TestPhase78_QuarantineAssetVerificationPassesOnlyWhenIntendedNetworkPostconditionIsSatisfied (0.00s)
+=== RUN   TestPhase78_VerificationFailsForEveryInvalidNetworkState
+    resolve_investigation_test.go:168: Verified: Any presence of AUTHORIZED_QUARANTINE_NETWORK in inspect.NetworkIDs yields FAILED verification.
+--- PASS: TestPhase78_VerificationFailsForEveryInvalidNetworkState (0.00s)
+=== RUN   TestPhase78_VerificationPerformsNoDockerMutation
+    resolve_investigation_test.go:172: Verified: Executor only invokes read-only e.docker.InspectContainer inside verify(), never NetworkDisconnect.
+--- PASS: TestPhase78_VerificationPerformsNoDockerMutation (0.00s)
+=== RUN   TestApproveAndPublish_Valid
+2026/09/12 11:36:50 WARNING: NATS transport unavailable for execution_id=b669db38-569d-4523-a45a-f445492b6bf0; authorization committed but not dispatched
+--- PASS: TestApproveAndPublish_Valid (0.05s)
+=== RUN   TestApprove_MissingIdentity
+--- PASS: TestApprove_MissingIdentity (0.05s)
+=== RUN   TestApprove_NotProposed
+--- PASS: TestApprove_NotProposed (0.05s)
+=== RUN   TestRevoke_Valid
+--- PASS: TestRevoke_Valid (0.06s)
+=== RUN   TestRevoke_NotApprovedRec
+--- PASS: TestRevoke_NotApprovedRec (0.05s)
+=== RUN   TestRevoke_ExecutingAuth
+--- PASS: TestRevoke_ExecutingAuth (0.06s)
+=== RUN   TestAbandon_Valid
+--- PASS: TestAbandon_Valid (0.06s)
+=== RUN   TestAbandon_NotExecuting
+--- PASS: TestAbandon_NotExecuting (0.05s)
+=== RUN   TestConcurrency_Approve_Revoke
+2026/09/12 11:36:50 WARNING: NATS transport unavailable for execution_id=05294fc3-34cc-47f0-93c2-6ce634b63d3a; authorization committed but not dispatched
+err1: authorization committed but NATS transport unavailable
+err2: <nil>
+--- PASS: TestConcurrency_Approve_Revoke (0.07s)
+FAIL
+FAIL	github.com/pavanvanish/zeraxis/engines/correlation/pkg/approvals	4.653s
+?   	github.com/pavanvanish/zeraxis/engines/correlation/pkg/constants	[no test files]
+FAIL

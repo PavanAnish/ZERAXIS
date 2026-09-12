@@ -338,23 +338,6 @@ func (s *Service) ResolveInvestigation(ctx context.Context, recommendationID, op
 		}
 	}
 
-	// Ledger entry for the human action
-	// Note: We use the old execution_id from execution_authorizations if it exists, to append to the ledger.
-	var execID string
-	tx.QueryRowContext(ctx, `SELECT execution_id FROM execution_authorizations WHERE recommendation_id = $1`, recommendationID).Scan(&execID)
-	
-	if execID != "" {
-		var currentExecStatus string
-		err := tx.QueryRowContext(ctx, `SELECT status FROM execution_authorizations WHERE execution_id = $1`, execID).Scan(&currentExecStatus)
-		if err == nil && (currentExecStatus == "ABANDONED" || currentExecStatus == "FAILED" || currentExecStatus == "EXECUTED") {
-			transID := uuid.New().String()
-			tx.ExecContext(ctx, `
-				INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
-				VALUES ($1, $2, $3, $4, 'human', $5, NOW(), $6)
-			`, transID, execID, currentExecStatus, currentExecStatus, operatorID, outcome+": "+reason)
-		}
-	}
-
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}

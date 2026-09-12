@@ -1,0 +1,301 @@
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAPI_UnauthorizedApprove
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAPI_UnauthorizedApprove (0.01s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAPI_ValidApprove
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAPI_ValidApprove (0.01s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAPI_ApproveInvalidState
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAPI_ApproveInvalidState (0.01s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAPI_RevokeApproved
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAPI_RevokeApproved (0.01s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAPI_RevokeExecutingRejection
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAPI_RevokeExecutingRejection (0.01s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAPI_AbandonExecuting
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAPI_AbandonExecuting (0.01s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAPI_AbandonNonExecutingRejection
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAPI_AbandonNonExecutingRejection (0.01s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAPI_SpoofedIdentityRejected
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAPI_SpoofedIdentityRejected (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT1_SingleFindingCreatesOneIncident
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT1_SingleFindingCreatesOneIncident (0.17s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT2_DuplicateFindingIdempotent
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT2_DuplicateFindingIdempotent (0.18s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT3_TwoFindingsSameWindowGrouped
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT3_TwoFindingsSameWindowGrouped (0.19s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT4_UnrelatedAssetsTwoIncidents
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT4_UnrelatedAssetsTwoIncidents (0.19s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT5_SameAssetDifferentContainerSeparated
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT5_SameAssetDifferentContainerSeparated (0.19s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT6_DifferentDigestSeparateIncident
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT6_DifferentDigestSeparateIncident (0.19s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT7_DifferentHourBucketNewIncident
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT7_DifferentHourBucketNewIncident (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT8_CrossAssetNoNetworkNoCorrelation
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT8_CrossAssetNoNetworkNoCorrelation (0.20s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT9_CrossAssetCorrelationDeferred
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT9_CrossAssetCorrelationDeferred (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT10_OutOfOrderFindingsDeterministic
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT10_OutOfOrderFindingsDeterministic (0.26s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT11_MalformedFindingRejectedSafely
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT11_MalformedFindingRejectedSafely/empty_object
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT11_MalformedFindingRejectedSafely/invalid_uuid
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT11_MalformedFindingRejectedSafely/bad_severity
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT11_MalformedFindingRejectedSafely/not_json
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT11_MalformedFindingRejectedSafely/null
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT11_MalformedFindingRejectedSafely/empty_bytes
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT11_MalformedFindingRejectedSafely (0.07s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT12_OversizedPayloadRejected
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT12_OversizedPayloadRejected (0.06s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT13_PostgresFailureNoNATSEvent
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT13_PostgresFailureNoNATSEvent (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT14_NATSFailureIncidentDurable
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT14_NATSFailureIncidentDurable (0.11s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT15_IncidentsDurableAcrossRestart
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT15_IncidentsDurableAcrossRestart (0.12s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT16_BoundedIncidentCreation
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT16_BoundedIncidentCreation (0.34s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestT17_DuplicateFloodBounded
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestT17_DuplicateFloodBounded (0.37s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMaxSeverity
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestMaxSeverity (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestSeverityMonotonicallyIncreases
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestSeverityMonotonicallyIncreases (0.35s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestConcurrentFindingFlood
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestConcurrentFindingFlood (0.37s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Standard_Recovery_-_Postcondition_Not_Met
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Duplicate_Event_-_Idempotent_ON_CONFLICT_DO_NOTHING
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Concurrent_Duplicate_Processing
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Max_Depth_Bound
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Resolved_Incident
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/No_Recovery_Mapped_-_Target_Missing
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/No_Recovery_Mapped_-_Unknown_Failure
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Valid_EXECUTION_VERIFIED_->_INCIDENT_RESOLVED
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Duplicate_EXECUTION_VERIFIED_Event
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Malformed_or_Missing_execution_id
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionHandler_RecoveryGeneration/Non-EXECUTION_VERIFIED_event_handling
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestExecutionHandler_RecoveryGeneration (0.11s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_1_-_Valid_identity
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_2_-_Asset_mismatch
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_3_-_Container_replacement
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_4_-_Image_replacement
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_5_-_Missing_asset_ID
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_6_-_Missing_container_ID
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_7_-_Missing_image_digest
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_8_-_Historical_recommendation_without_target_identity
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_11_-_D1_to_D2
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestValidateExecutionTarget/TEST_12_-_C1_to_C2
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestValidateExecutionTarget (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestBuildRec_AuthoritativeTargets
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestBuildRec_AuthoritativeTargets (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestBuildRec_EvidenceInjection_Test9
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestBuildRec_EvidenceInjection_Test9 (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestBuildRec_MaliciousTargetID_Test10
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestBuildRec_MaliciousTargetID_Test10 (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestComputeFingerprint_ConcurrentGeneration_Test13
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestComputeFingerprint_ConcurrentGeneration_Test13 (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction/POSTCONDITION_NOT_MET
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction/MUTATION_FAILED
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction/IMAGE_DIGEST_MISMATCH
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction/TARGET_IDENTITY_MISMATCH
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction/TARGET_MISSING
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction/DOCKER_UNAVAILABLE
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction/DENY_from_phase_7.2
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestMapFailureToAction/Unknown_failure
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestMapFailureToAction (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestGenerateRecoveryRecommendation
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestGenerateRecoveryRecommendation (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestIntegration_AuthoritativeTargetPopulation
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestIntegration_AuthoritativeTargetPopulation (0.09s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase75_ApprovalsLedger
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase75_ApprovalsLedger (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestExecutionIdentityBinding
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestExecutionIdentityBinding (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase77_LedgerImmutability
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase77_LedgerImmutability (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_ResolveIncidentFromExecution_Valid
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase76_ResolveIncidentFromExecution_Valid (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_Adversarial_Lineage
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_Adversarial_Lineage/Nonexistent_execution_id
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_Adversarial_Lineage/Unverified_execution
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_Adversarial_Lineage/Verified_but_non-terminal_execution
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_Adversarial_Lineage/Recommendation_->_incident_mismatch
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_Adversarial_Lineage/CLOSED_incident
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_Adversarial_Lineage/Idempotent_RESOLVED_incident
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase76_Adversarial_Lineage (0.06s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_Concurrency
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase76_Concurrency (0.06s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase76_MultipleDistinctExecutions
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase76_MultipleDistinctExecutions (0.06s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_CriticalVuln_NoRuntime
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_CriticalVuln_NoRuntime (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_CriticalVuln_Execution
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_CriticalVuln_Execution (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_HighVuln_Execution
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_HighVuln_Execution (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_WeakEvidence_SuspiciousNetwork
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_WeakEvidence_SuspiciousNetwork (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_DecayBoundary
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_DecayBoundary/0_hours
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_DecayBoundary/6_hours
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_DecayBoundary/12_hours
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_DecayBoundary/18_hours
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_DecayBoundary/23.99_hours
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_DecayBoundary/24_hours
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_DecayBoundary/>24_hours
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_DecayBoundary (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_UnknownBehavior
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_UnknownBehavior (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_PolicyBlock
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_PolicyBlock (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_InvalidAttackSequence
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_InvalidAttackSequence (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestCalculateRisk_ImpactInference
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestCalculateRisk_ImpactInference (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestConcurrency_Abandon_Vs_Tx2
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestConcurrency_Abandon_Vs_Tx2 (1.09s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_AttestationContainsImmutableTargetIdentity
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_AttestationContainsImmutableTargetIdentity (0.08s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_CallerCannotOverrideAttestationTargetIdentity
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_CallerCannotOverrideAttestationTargetIdentity (0.04s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_HumanRemediationCreatesNoExecutionResults
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_HumanRemediationCreatesNoExecutionResults (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_HumanRemediationCreatesNoVerifiedEvidence
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_HumanRemediationCreatesNoVerifiedEvidence (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_HumanRemediationResolvesIntendedIncidentOnly
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_HumanRemediationResolvesIntendedIncidentOnly (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterRecommendation
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterRecommendation (0.04s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterIncident
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_LateOldExecutorAfterManuallyRemediatedCannotAlterIncident (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_LateOldExecutorCannotAffectNewRecommendation
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_LateOldExecutorCannotAffectNewRecommendation (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_SafeToRetryCreatesFreshRecommendationIdentity
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_SafeToRetryCreatesFreshRecommendationIdentity (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_OldExecutionCannotExecuteNewRecommendation
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_OldExecutionCannotExecuteNewRecommendation (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_ConcurrentHumanResolutionVsLateExecutor
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_ConcurrentHumanResolutionVsLateExecutor (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_RepeatedHumanResolution
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_RepeatedHumanResolution (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_ResolvedIncidentCannotAbsorbNewFinding
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_ResolvedIncidentCannotAbsorbNewFinding (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_QuarantineAssetActualNetworkVerification
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_QuarantineAssetActualNetworkVerification (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_LedgerRecordsHumanVsExecutorActorTypesCorrectly
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_LedgerRecordsHumanVsExecutorActorTypesCorrectly (0.06s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_LedgerRemainsAppendOnly
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_LedgerRemainsAppendOnly (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_ExactLineageRemainsEnforced
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_ExactLineageRemainsEnforced (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_RecurringMatchingFindingCreatesNewIncidentIdentity
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_RecurringMatchingFindingCreatesNewIncidentIdentity (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_FingerprintDeduplicationSemanticsRemainDeterministic
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_FingerprintDeduplicationSemanticsRemainDeterministic (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_QuarantineAssetVerificationPassesOnlyWhenIntendedNetworkPostconditionIsSatisfied
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_QuarantineAssetVerificationPassesOnlyWhenIntendedNetworkPostconditionIsSatisfied (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_VerificationFailsForEveryInvalidNetworkState
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_VerificationFailsForEveryInvalidNetworkState (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestPhase78_VerificationPerformsNoDockerMutation
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestPhase78_VerificationPerformsNoDockerMutation (0.00s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestApproveAndPublish_Valid
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestApproveAndPublish_Valid (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestApprove_MissingIdentity
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestApprove_MissingIdentity (0.04s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestApprove_NotProposed
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestApprove_NotProposed (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestRevoke_Valid
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestRevoke_Valid (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestRevoke_NotApprovedRec
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestRevoke_NotApprovedRec (0.04s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestRevoke_ExecutingAuth
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestRevoke_ExecutingAuth (0.04s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAbandon_Valid
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAbandon_Valid (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestAbandon_NotExecuting
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestAbandon_NotExecuting (0.05s)
+engines/correlation/test_out_correlation_full.txt:=== RUN   TestConcurrency_Approve_Revoke
+engines/correlation/test_out_correlation_full.txt:--- PASS: TestConcurrency_Approve_Revoke (0.05s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestNoForbiddenExecution
+engines/executor/test_out_executor_full.txt:--- PASS: TestNoForbiddenExecution (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestCanonicalRepoDigest_Valid
+engines/executor/test_out_executor_full.txt:--- PASS: TestCanonicalRepoDigest_Valid (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestCanonicalRepoDigest_MissingAt
+engines/executor/test_out_executor_full.txt:--- PASS: TestCanonicalRepoDigest_MissingAt (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestCanonicalRepoDigest_Tag
+engines/executor/test_out_executor_full.txt:--- PASS: TestCanonicalRepoDigest_Tag (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestCanonicalRepoDigest_Malformed
+engines/executor/test_out_executor_full.txt:--- PASS: TestCanonicalRepoDigest_Malformed (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestValidateTargetDigest_Valid
+engines/executor/test_out_executor_full.txt:--- PASS: TestValidateTargetDigest_Valid (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestValidateTargetDigest_ImageID_Rejected
+engines/executor/test_out_executor_full.txt:--- PASS: TestValidateTargetDigest_ImageID_Rejected (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestValidateTargetDigest_Invalid
+engines/executor/test_out_executor_full.txt:--- PASS: TestValidateTargetDigest_Invalid (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestRepoDigestsContain_Match
+engines/executor/test_out_executor_full.txt:--- PASS: TestRepoDigestsContain_Match (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestRepoDigestsContain_Mismatch
+engines/executor/test_out_executor_full.txt:--- PASS: TestRepoDigestsContain_Mismatch (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestRepoDigestsContain_ImageID_Cannot_Authorize
+engines/executor/test_out_executor_full.txt:--- PASS: TestRepoDigestsContain_ImageID_Cannot_Authorize (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestRepoDigestsContain_MalformedEntries_Skipped
+engines/executor/test_out_executor_full.txt:--- PASS: TestRepoDigestsContain_MalformedEntries_Skipped (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestRepoDigestsContain_Empty
+engines/executor/test_out_executor_full.txt:--- PASS: TestRepoDigestsContain_Empty (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestIntegration_DockerNATSExecution
+engines/executor/test_out_executor_full.txt:--- PASS: TestIntegration_DockerNATSExecution (3.95s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestSecurity_OciDigestMismatch
+engines/executor/test_out_executor_full.txt:--- PASS: TestSecurity_OciDigestMismatch (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestSecurity_ImageID_Negative
+engines/executor/test_out_executor_full.txt:--- PASS: TestSecurity_ImageID_Negative (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestApprovals_ProposedToApproved
+engines/executor/test_out_executor_full.txt:--- PASS: TestApprovals_ProposedToApproved (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestApprovals_AlreadyApproved_Rejected
+engines/executor/test_out_executor_full.txt:--- PASS: TestApprovals_AlreadyApproved_Rejected (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestApprovals_EmptyApprover_Rejected
+engines/executor/test_out_executor_full.txt:--- PASS: TestApprovals_EmptyApprover_Rejected (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestApprovals_MissingRecommendation_Rejected
+engines/executor/test_out_executor_full.txt:--- PASS: TestApprovals_MissingRecommendation_Rejected (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestConcurrency_DuplicateAuthorization
+engines/executor/test_out_executor_full.txt:--- PASS: TestConcurrency_DuplicateAuthorization (0.02s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestExecutor
+engines/executor/test_out_executor_full.txt:--- PASS: TestExecutor (0.00s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_Success
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_Success (0.02s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_RunningState
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_RunningState (0.02s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_RestartingState
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_RestartingState (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_DigestMismatch
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_DigestMismatch (0.02s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_ContainerIDMismatch
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_ContainerIDMismatch (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_InspectFailure
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_InspectFailure (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_MultipleRepoDigests
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_MultipleRepoDigests (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_ImageIDNegative
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_ImageIDNegative (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_EventEmission
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_EventEmission/VERIFIED_emits_EXECUTION_VERIFIED
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_EventEmission/FAILED_verification_emits_EXECUTION_VERIFICATION_FAILED
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_EventEmission (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_Persistence
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_Persistence/FAILED+NULL_from_mutation_failure
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_Persistence/EXECUTED+FAILED_from_verification_failure
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_Persistence/EXECUTED+VERIFIED_from_successful_verification
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_Persistence (0.02s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_ReadOnlyGuarantee
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_ReadOnlyGuarantee (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestVerification_Idempotency
+engines/executor/test_out_executor_full.txt:--- PASS: TestVerification_Idempotency (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestExecutor_IdentityBinding_AdversarialPayload
+engines/executor/test_out_executor_full.txt:--- PASS: TestExecutor_IdentityBinding_AdversarialPayload (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestPhase75_ConcurrencyClaim
+engines/executor/test_out_executor_full.txt:--- PASS: TestPhase75_ConcurrencyClaim (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestPhase75_ResolvedIncidentRejection
+engines/executor/test_out_executor_full.txt:--- PASS: TestPhase75_ResolvedIncidentRejection (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestPhase75_CrashAfterMutation
+engines/executor/test_out_executor_full.txt:--- PASS: TestPhase75_CrashAfterMutation (0.01s)
+engines/executor/test_out_executor_full.txt:=== RUN   TestPhase75_LedgerUpdateDeleteRejection
+engines/executor/test_out_executor_full.txt:--- PASS: TestPhase75_LedgerUpdateDeleteRejection (0.01s)

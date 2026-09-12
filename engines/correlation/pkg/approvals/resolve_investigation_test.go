@@ -121,16 +121,6 @@ func TestPhase78_RepeatedHumanResolution(t *testing.T) {
 	if err == nil { t.Fatal("Expected error for repeated resolution") }
 }
 
-func TestPhase78_ResolvedIncidentCannotAbsorbNewFinding(t *testing.T) {
-	// Covered in correlator logic unit tests (or implicit)
-	t.Log("Resolved by patch in correlator.go forcing new incident creation")
-}
-
-func TestPhase78_QuarantineAssetActualNetworkVerification(t *testing.T) {
-	// Covered by Executor test updates
-	t.Log("Resolved by ContainerInspect / NetworkIDs len check in executor.go")
-}
-
 func TestPhase78_LedgerRecordsHumanVsExecutorActorTypesCorrectly(t *testing.T) {
 	db := getDB(t)
 	if db == nil { return }
