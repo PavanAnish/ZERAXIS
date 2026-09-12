@@ -5,6 +5,7 @@ import (
 	"time"
 	"context"
 	"database/sql"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -324,10 +325,14 @@ func (s *Service) ResolveInvestigation(ctx context.Context, recommendationID, op
 		
 		// Create new fresh PROPOSED recommendation
 		newRecID = uuid.New().String()
+		bucketStr := time.Now().UTC().Format("2006-01-02-15")
+		rawFP := fmt.Sprintf("%s:%s:%s", tAsset.String, tDigest.String, bucketStr)
+		h := sha256.Sum256([]byte(rawFP))
+		fingerprint := fmt.Sprintf("%x", h)
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO incident_recommendations (recommendation_id, incident_id, fingerprint, action, status, priority, reason, evidence, model_version, target_asset_id, target_container_id, target_image_digest)
 			VALUES ($1, $2, $3, $4, 'PROPOSED', $5, $6, $7, $8, $9, $10, $11)
-		`, newRecID, incID, uuid.New().String(), action, priority, rReason, evidence, modelVersion, tAsset, tContainer, tDigest)
+		`, newRecID, incID, fingerprint, action, priority, rReason, evidence, modelVersion, tAsset, tContainer, tDigest)
 		if err != nil {
 			return fmt.Errorf("insert new recommendation: %w", err)
 		}
@@ -339,15 +344,15 @@ func (s *Service) ResolveInvestigation(ctx context.Context, recommendationID, op
 	tx.QueryRowContext(ctx, `SELECT execution_id FROM execution_authorizations WHERE recommendation_id = $1`, recommendationID).Scan(&execID)
 	
 	if execID != "" {
-		toStatus := "MANUALLY_REMEDIATED"
-		if outcome == "OUTCOME_SAFE_TO_RETRY" {
-			toStatus = "SUPERSEDED"
+		var currentExecStatus string
+		err := tx.QueryRowContext(ctx, `SELECT status FROM execution_authorizations WHERE execution_id = $1`, execID).Scan(&currentExecStatus)
+		if err == nil && (currentExecStatus == "ABANDONED" || currentExecStatus == "FAILED" || currentExecStatus == "EXECUTED") {
+			transID := uuid.New().String()
+			tx.ExecContext(ctx, `
+				INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
+				VALUES ($1, $2, $3, $4, 'human', $5, NOW(), $6)
+			`, transID, execID, currentExecStatus, currentExecStatus, operatorID, outcome+": "+reason)
 		}
-		transID := uuid.New().String()
-		tx.ExecContext(ctx, `
-			INSERT INTO execution_state_transitions (transition_id, execution_id, from_status, to_status, actor_type, actor_id, timestamp, reason)
-			VALUES ($1, $2, 'MANUAL_INVESTIGATION_REQUIRED', $3, 'human', $4, NOW(), $5)
-		`, transID, execID, toStatus, operatorID, outcome+": "+reason)
 	}
 
 	if err := tx.Commit(); err != nil {

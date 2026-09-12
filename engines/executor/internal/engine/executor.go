@@ -454,8 +454,22 @@ func (e *Executor) verify(ctx context.Context, action, targetContainerID, target
 				reason: fmt.Sprintf("container state %q is not terminal (want exited or dead)", state.State),
 			}
 		}
-	// QUARANTINE_ASSET verification is not in scope for Phase 7.3.
-	// We yield VERIFIED conservatively; a future phase can extend this.
+	case "QUARANTINE_ASSET":
+		authNet := os.Getenv("AUTHORIZED_QUARANTINE_NETWORK")
+		if authNet == "" {
+			return verificationResult{
+				status: "FAILED",
+				reason: "AUTHORIZED_QUARANTINE_NETWORK not configured",
+			}
+		}
+		for _, net := range state.NetworkIDs {
+			if net == authNet {
+				return verificationResult{
+					status: "FAILED",
+					reason: fmt.Sprintf("container still attached to quarantine network %q", authNet),
+				}
+			}
+		}
 	}
 
 	return verificationResult{status: "VERIFIED"}
