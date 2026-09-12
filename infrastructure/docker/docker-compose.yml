@@ -270,3 +270,16 @@ services:
         condition: service_started
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  k8s-webhook-simulator:
+    build:
+      context: .
+      dockerfile: engines/shield/Dockerfile.k8s
+    ports:
+      - "8096:8096"
+    environment:
+      - TEST_DATABASE_URL=postgres://postgres:postgres@postgres:5432/zeraxis?sslmode=disable
+      - NATS_URL=nats://nats:4222
+    depends_on:
+      - postgres
+      - nats
