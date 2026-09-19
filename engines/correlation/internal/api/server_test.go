@@ -108,6 +108,8 @@ func setupExec(t *testing.T, db *sql.DB, recID, status string) string {
 }
 
 func TestAPI_UnauthorizedApprove(t *testing.T) {
+	os.Setenv("API_INTERNAL_SECRET", "secret123")
+	defer os.Unsetenv("API_INTERNAL_SECRET")
 	db := getDB(t)
 	defer db.Close()
 	svc := approvals.NewService(db, nil)
@@ -115,6 +117,7 @@ func TestAPI_UnauthorizedApprove(t *testing.T) {
 
 	recID := setupRec(t, db, "PROPOSED")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recommendations/"+recID+"/approve", nil)
+	req.Header.Set("X-Internal-Secret", "secret123")
 	// NO X-Forwarded-User Header
 
 	rr := httptest.NewRecorder()
@@ -126,6 +129,8 @@ func TestAPI_UnauthorizedApprove(t *testing.T) {
 }
 
 func TestAPI_ValidApprove(t *testing.T) {
+	os.Setenv("API_INTERNAL_SECRET", "secret123")
+	defer os.Unsetenv("API_INTERNAL_SECRET")
 	db := getDB(t)
 	defer db.Close()
 	svc := approvals.NewService(db, nil)
@@ -134,7 +139,7 @@ func TestAPI_ValidApprove(t *testing.T) {
 	recID := setupRec(t, db, "PROPOSED")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recommendations/"+recID+"/approve", nil)
 	req.Header.Set("X-Forwarded-User", "admin@trusted.gateway")
-	req.Header.Set("X-Internal-Secret", "") // empty env allows it, but let's just set it.
+	req.Header.Set("X-Internal-Secret", "secret123") // empty env allows it, but let's just set it.
 
 	rr := httptest.NewRecorder()
 	srv.ServeHTTP(rr, req)
@@ -145,6 +150,8 @@ func TestAPI_ValidApprove(t *testing.T) {
 }
 
 func TestAPI_ApproveInvalidState(t *testing.T) {
+	os.Setenv("API_INTERNAL_SECRET", "secret123")
+	defer os.Unsetenv("API_INTERNAL_SECRET")
 	db := getDB(t)
 	defer db.Close()
 	svc := approvals.NewService(db, nil)
@@ -153,6 +160,7 @@ func TestAPI_ApproveInvalidState(t *testing.T) {
 	recID := setupRec(t, db, "APPROVED")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recommendations/"+recID+"/approve", nil)
 	req.Header.Set("X-Forwarded-User", "admin")
+	req.Header.Set("X-Internal-Secret", "secret123")
 
 	rr := httptest.NewRecorder()
 	srv.ServeHTTP(rr, req)
@@ -163,6 +171,8 @@ func TestAPI_ApproveInvalidState(t *testing.T) {
 }
 
 func TestAPI_RevokeApproved(t *testing.T) {
+	os.Setenv("API_INTERNAL_SECRET", "secret123")
+	defer os.Unsetenv("API_INTERNAL_SECRET")
 	db := getDB(t)
 	defer db.Close()
 	svc := approvals.NewService(db, nil)
@@ -173,6 +183,7 @@ func TestAPI_RevokeApproved(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recommendations/"+recID+"/revoke", nil)
 	req.Header.Set("X-Forwarded-User", "admin")
+	req.Header.Set("X-Internal-Secret", "secret123")
 	rr := httptest.NewRecorder()
 	srv.ServeHTTP(rr, req)
 
@@ -182,6 +193,8 @@ func TestAPI_RevokeApproved(t *testing.T) {
 }
 
 func TestAPI_RevokeExecutingRejection(t *testing.T) {
+	os.Setenv("API_INTERNAL_SECRET", "secret123")
+	defer os.Unsetenv("API_INTERNAL_SECRET")
 	db := getDB(t)
 	defer db.Close()
 	svc := approvals.NewService(db, nil)
@@ -192,6 +205,7 @@ func TestAPI_RevokeExecutingRejection(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recommendations/"+recID+"/revoke", nil)
 	req.Header.Set("X-Forwarded-User", "admin")
+	req.Header.Set("X-Internal-Secret", "secret123")
 	rr := httptest.NewRecorder()
 	srv.ServeHTTP(rr, req)
 
@@ -201,6 +215,8 @@ func TestAPI_RevokeExecutingRejection(t *testing.T) {
 }
 
 func TestAPI_AbandonExecuting(t *testing.T) {
+	os.Setenv("API_INTERNAL_SECRET", "secret123")
+	defer os.Unsetenv("API_INTERNAL_SECRET")
 	db := getDB(t)
 	defer db.Close()
 	svc := approvals.NewService(db, nil)
@@ -211,6 +227,7 @@ func TestAPI_AbandonExecuting(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recommendations/"+recID+"/abandon", nil)
 	req.Header.Set("X-Forwarded-User", "admin")
+	req.Header.Set("X-Internal-Secret", "secret123")
 	rr := httptest.NewRecorder()
 	srv.ServeHTTP(rr, req)
 
@@ -222,6 +239,7 @@ func TestAPI_AbandonExecuting(t *testing.T) {
 	// Try to approve the abandoned recommendation. It's now MANUAL_INVESTIGATION_REQUIRED.
 	reqApprove := httptest.NewRequest(http.MethodPost, "/api/v1/recommendations/"+recID+"/approve", nil)
 	reqApprove.Header.Set("X-Forwarded-User", "admin")
+	reqApprove.Header.Set("X-Internal-Secret", "secret123")
 	rrApprove := httptest.NewRecorder()
 	srv.ServeHTTP(rrApprove, reqApprove)
 	
@@ -231,6 +249,8 @@ func TestAPI_AbandonExecuting(t *testing.T) {
 }
 
 func TestAPI_AbandonNonExecutingRejection(t *testing.T) {
+	os.Setenv("API_INTERNAL_SECRET", "secret123")
+	defer os.Unsetenv("API_INTERNAL_SECRET")
 	db := getDB(t)
 	defer db.Close()
 	svc := approvals.NewService(db, nil)
@@ -241,6 +261,7 @@ func TestAPI_AbandonNonExecutingRejection(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recommendations/"+recID+"/abandon", nil)
 	req.Header.Set("X-Forwarded-User", "admin")
+	req.Header.Set("X-Internal-Secret", "secret123")
 	rr := httptest.NewRecorder()
 	srv.ServeHTTP(rr, req)
 

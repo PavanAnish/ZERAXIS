@@ -669,34 +669,21 @@ cd infrastructure/docker
 docker-compose up -d postgres nats
 ```
 
-Wait for PostgreSQL health check to pass:
+Wait for PostgreSQL and NATS to initialize:
 ```bash
-docker-compose ps  # postgres should show "healthy"
+docker compose up -d postgres nats
 ```
 
-### 2. Apply All Migrations
-
-Migrations must be applied in dependency order:
-
-```bash
-PGURL="postgres://postgres:postgres@localhost:5433/zeraxis?sslmode=disable"
-
-for engine in discovery supply-chain detection runtime correlation shield; do
-    for f in engines/$engine/migrations/*.sql; do
-        echo "Applying $f..."
-        psql "$PGURL" -f "$f"
-    done
-done
-```
-
-### 3. Start All Engines
+### 2. Start ZERAXIS and Initialize Database
 
 ```bash
 cd infrastructure/docker
-docker-compose up -d
+docker compose up --build -d
 ```
 
-### 4. Register K8s ValidatingWebhook (K8s only)
+> **Note:** The `db-migrate` service runs automatically on startup. Application engines will wait for successful schema migration before booting.
+
+### 3. Register K8s ValidatingWebhook (K8s only)
 
 ```yaml
 apiVersion: admissionregistration.k8s.io/v1
@@ -878,4 +865,4 @@ Items not yet implemented (only listing what is consistent with the architecture
 
 ---
 
-*ZERAXIS — v0.1.0 pre-production | Apache 2.0 | Go 1.27*
+*ZERAXIS — v0.1.1-alpha | Apache 2.0 | Go 1.27*

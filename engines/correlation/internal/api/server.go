@@ -329,7 +329,11 @@ func (s *Server) handleRecommendationRouter(w http.ResponseWriter, r *http.Reque
 	// Phase 7.7: Identity Trust Boundary Enforcement
 	// Prevent spoofing by verifying the request originated from the trusted gateway.
 	expectedSecret := os.Getenv("API_INTERNAL_SECRET")
-	if expectedSecret != "" && r.Header.Get("X-Internal-Secret") != expectedSecret {
+	if expectedSecret == "" {
+		slog.Error("FATAL: API_INTERNAL_SECRET is required")
+		os.Exit(1)
+	}
+	if r.Header.Get("X-Internal-Secret") != expectedSecret {
 		http.Error(w, "Forbidden: Untrusted caller", http.StatusForbidden)
 		return
 	}
@@ -387,7 +391,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleResolveInvestigation(w http.ResponseWriter, r *http.Request) {
 	expectedSecret := os.Getenv("API_INTERNAL_SECRET")
-	if expectedSecret != "" && r.Header.Get("X-Internal-Secret") != expectedSecret {
+	if expectedSecret == "" {
+		slog.Error("FATAL: API_INTERNAL_SECRET is required")
+		os.Exit(1)
+	}
+	if r.Header.Get("X-Internal-Secret") != expectedSecret {
 		http.Error(w, "Forbidden: Untrusted caller", http.StatusForbidden)
 		return
 	}

@@ -49,6 +49,10 @@ func main() {
 	handler := logMiddleware(mux)
 
 	port := os.Getenv("PORT")
+	if os.Getenv("API_INTERNAL_SECRET") == "" {
+		slog.Error("API_INTERNAL_SECRET is required for gateway")
+		os.Exit(1)
+	}
 	if port == "" {
 		port = "8080"
 	}
@@ -122,9 +126,8 @@ func setupSecureProxy(mux *http.ServeMux, pathPrefix, targetURL string) {
 		
 		// Inject the internal secret
 		secret := os.Getenv("API_INTERNAL_SECRET")
-		if secret != "" {
-			req.Header.Set("X-Internal-Secret", secret)
-		}
+		// Always overwrite X-Internal-Secret to strip spoofed headers
+		req.Header.Set("X-Internal-Secret", secret)
 	}
 	
 	mux.Handle(pathPrefix, proxy)

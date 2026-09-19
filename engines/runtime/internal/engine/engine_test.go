@@ -12,11 +12,15 @@ import (
 	"github.com/pavanvanish/zeraxis/pkg/events"
 )
 
+import "sync"
 type mockPublisher struct {
+	mu sync.Mutex
 	events []*events.Event
 }
 
 func (m *mockPublisher) Publish(ctx context.Context, e *events.Event) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.events = append(m.events, e)
 	return nil
 }
