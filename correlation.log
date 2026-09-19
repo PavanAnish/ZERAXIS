@@ -1,2 +1,0 @@
-{"time":"2026-08-28T13:13:18.178213+05:30","level":"INFO","msg":"Starting ZERAXIS Correlation Engine","version":"0.1.0","phase":"6.2"}
-{"time":"2026-08-28T13:13:18.181546+05:30","level":"ERROR","msg":"Failed to initialize database","error":"failed to ping database: dial tcp [::1]:5432: connect: connection refused"}

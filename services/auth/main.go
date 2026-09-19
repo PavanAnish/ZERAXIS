@@ -39,6 +39,8 @@ func main() {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		// NOTE: This is intentional demo scaffolding. This service is a target monitored
+		// by ZERAXIS — it is NOT a security component. Do not use in any real deployment.
 		json.NewEncoder(w).Encode(map[string]string{
 			"token": "mock-jwt-token",
 		})
@@ -46,7 +48,9 @@ func main() {
 
 	handler := logMiddleware(mux)
 	port := os.Getenv("PORT")
-	if port == "" { port = "8081" }
+	if port == "" {
+		port = "8081"
+	}
 
 	slog.Info("Starting auth service", "port", port, "version", version)
 	if err := http.ListenAndServe(":"+port, handler); err != nil {
@@ -62,5 +66,13 @@ func logMiddleware(next http.Handler) http.Handler {
 		slog.Info("Request handled", "service", "auth-service", "method", r.Method, "path", r.URL.Path, "status", rw.status, "duration_ms", time.Since(start).Milliseconds())
 	})
 }
-type responseWriter struct { http.ResponseWriter; status int }
-func (rw *responseWriter) WriteHeader(code int) { rw.status = code; rw.ResponseWriter.WriteHeader(code) }
+
+type responseWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (rw *responseWriter) WriteHeader(code int) {
+	rw.status = code
+	rw.ResponseWriter.WriteHeader(code)
+}

@@ -1,5 +1,5 @@
 # ---- Build stage ----
-FROM golang:alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 WORKDIR /app
 
@@ -15,7 +15,7 @@ COPY engines/detection/ ./
 RUN CGO_ENABLED=0 GOOS=linux go build -o /detection-engine .
 
 # ---- Runtime stage ----
-FROM alpine:latest
+FROM alpine:3.20
 
 RUN apk add --no-cache ca-certificates
 

@@ -252,15 +252,15 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		JOIN incidents i ON ir.incident_id = i.incident_id
 		WHERE ea.execution_id = $1 FOR UPDATE OF ea
 	`, execID).Scan(&latestIncStatus, &currentAuthStatus)
-	
+
 	if err != nil {
 		return errors.New("DENY: failed to fetch authorization state")
 	}
-	
+
 	if currentAuthStatus != "APPROVED" {
 		return fmt.Errorf("DENY: authorization is not APPROVED (current: %s)", currentAuthStatus)
 	}
-	
+
 	if latestIncStatus != "OPEN" && latestIncStatus != "ACTIVE" {
 		// Incident closed! Must transition APPROVED -> FAILED and perform zero docker mutations.
 		_, err = tx.ExecContext(ctx, `UPDATE execution_authorizations SET status = 'FAILED', updated_at = NOW() WHERE execution_id = $1`, execID)
@@ -278,7 +278,7 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		if err != nil {
 			return err
 		}
-		
+
 		if err := tx.Commit(); err != nil {
 			return errors.New("DENY: failed to commit failure claim")
 		}

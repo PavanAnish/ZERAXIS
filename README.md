@@ -1,124 +1,145 @@
 # ZERAXIS
 
-> **Autonomous Cyber Defense Platform** — detect, correlate, remediate, and enforce — end-to-end, without humans in the loop.
+> A closed-loop cyber defense and security automation platform combining asset discovery, software supply-chain intelligence, runtime telemetry, deterministic risk scoring, attack-chain analysis, controlled execution, post-execution verification, and policy-based admission control — with explicit authorization boundaries and human-attestation support for sensitive operations.
 
-[![Tests](https://img.shields.io/badge/tests-139%20passing-brightgreen)](/) [![Race](https://img.shields.io/badge/-race-passing-brightgreen)](/) [![Phases](https://img.shields.io/badge/phases-9%2F9-blue)](/) [![Go](https://img.shields.io/badge/go-1.27-00ADD8)](/)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![Go](https://img.shields.io/badge/go-1.27-00ADD8)](/)
+[![Status](https://img.shields.io/badge/status-v0.1.0%20pre--production-orange)](/)
+
+> **Project Status:** v0.1.0 — Engineering / security research prototype. Not a commercially supported product. Review [SECURITY.md](SECURITY.md) and [docs/LIMITATIONS.md](docs/LIMITATIONS.md) before deploying in any environment.
+
+---
+
+## What ZERAXIS Does
+
+ZERAXIS continuously monitors running container infrastructure for security threats and enforces admission controls to prevent known-malicious images from starting. It operates across two complementary paths:
+
+**Reactive path:** When a vulnerability or runtime anomaly is detected, ZERAXIS correlates findings into an incident, scores risk deterministically, generates a remediation recommendation, gates execution through an authorization control, and verifies the postcondition. Human authorization is required before any disruptive Docker action occurs.
+
+**Proactive path:** Before any container starts (Docker or Kubernetes), ZERAXIS evaluates the image's OCI digest against a policy and a cache of known-blocked fingerprints. This evaluation is fail-closed — an evaluation failure blocks the request.
+
+ZERAXIS does **not** claim to be fully autonomous. Detection, correlation, risk calculation, and recommendation generation are automated. Disruptive remediation actions require explicit authorization. Human investigation paths and manual remediation attestations are first-class concepts in the data model.
+
+---
+
+## Identity Model
+
+Three distinct identity concepts are used throughout. **They must not be confused.**
+
+| Identity | Type | Derives From | Authoritative For |
+|----------|------|-------------|------------------|
+| **AssetID** | Logical asset identity | `UUID(SHA-256("zeraxis:asset:" + containerName))` | Stable identity across container recreation |
+| **ContainerID** | Runtime lifecycle identity | Docker-assigned container ID (12-char prefix) | Lifecycle-specific correlation and execution targeting |
+| **ImageDigest** | Supply-chain identity | OCI manifest digest: `sha256:<64 lowercase hex>` | Admission decisions, vulnerability mapping, executor revalidation |
+
+Image tags and image names are **not authoritative**. Any admission, block, recommendation, or execution record references `ImageDigest` — not a tag or name.
 
 ---
 
 ## Table of Contents
 
-- [What is ZERAXIS?](#what-is-zeraxis)
-- [Architecture Overview](#architecture-overview)
+- [Architecture](#architecture)
 - [The Two Paths](#the-two-paths)
 - [Repository Structure](#repository-structure)
 - [Engines](#engines)
-  - [Discovery Engine (Phase 2)](#1-discovery-engine-phase-2)
-  - [Supply-Chain Engine (Phase 3)](#2-supply-chain-engine-phase-3)
-  - [Runtime Engine / Falco (Phase 5)](#3-runtime-engine--falco-phase-5)
-  - [Detection Engine (Phase 6)](#4-detection-engine-phase-6)
-  - [Correlation Engine (Phase 6)](#5-correlation-engine-phase-6)
-  - [Executor Engine (Phase 7)](#6-executor-engine-phase-7)
-  - [Shield Engine (Phase 8)](#7-shield-engine-phase-8)
-  - [Break-Glass Service (Phase 9)](#8-break-glass-service-phase-9)
-  - [K8s Webhook + Policy Distributor (Phase 9)](#9-k8s-webhook--policy-distributor-phase-9)
-  - [Multi-Cluster Coherency (Phase 9)](#10-multi-cluster-coherency-phase-9)
+- [Risk Model](#risk-model)
+- [Execution Authorization FSM](#execution-authorization-fsm)
 - [Event Backbone (NATS)](#event-backbone-nats)
 - [Database Schema](#database-schema)
 - [Test Coverage](#test-coverage)
-- [SLA Evidence](#sla-evidence)
+- [Project Status and Phase Table](#project-status-and-phase-table)
 - [Quick Start](#quick-start)
 - [Running Tests](#running-tests)
 - [Environment Variables](#environment-variables)
 - [Port Reference](#port-reference)
 - [Security Architecture](#security-architecture)
-- [Architecture Invariants](#architecture-invariants)
+- [Known Limitations](#known-limitations)
+- [Future Roadmap](#future-roadmap)
+- [Documentation](#documentation)
 
 ---
 
-## What is ZERAXIS?
-
-ZERAXIS is a **closed-loop, autonomous cyber defense platform** built on Go, PostgreSQL, NATS, OPA, Falco, and Kubernetes. It continuously monitors running infrastructure for vulnerabilities and runtime threats, correlates findings into incidents, autonomously executes remediation actions, and enforces admission control at both the Docker and Kubernetes layers — all with cryptographic accountability and immutable audit trails.
-
-**No manual intervention is required for the reactive path.** Humans are only involved through optional attestation or emergency break-glass overrides, which themselves require M-of-N cryptographic approval.
-
----
-
-## Architecture Overview
+## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                          ZERAXIS Platform                                   │
-│                                                                             │
-│   REACTIVE PATH (Phases 2–7)                                                │
-│   ┌──────────┐   ┌──────────────┐   ┌───────────┐   ┌─────────────┐       │
-│   │Discovery │──▶│ Supply-Chain │──▶│ Detection │──▶│ Correlation │       │
-│   │ Engine   │   │   Engine     │   │  Engine   │   │   Engine    │       │
-│   └──────────┘   └──────────────┘   └───────────┘   └──────┬──────┘       │
-│                                                             │               │
-│   ┌─────────────────────────────────────────────────────────▼──────┐       │
-│   │                    NATS Event Backbone                          │       │
-│   │         zeraxis.events.<source>.<action>                       │       │
-│   └─────────────────────────────────────────────────────────┬──────┘       │
-│                                                             │               │
-│   ┌──────────────┐   ┌─────────────┐   ┌──────────────────▼──────┐       │
-│   │  Executor    │◀──│  Approvals  │◀──│     Risk Engine         │       │
-│   │  Engine      │   │  (Human/    │   │  (Score + Recommend)    │       │
-│   └──────┬───────┘   │   Auto)     │   └─────────────────────────┘       │
-│          │           └─────────────┘                                       │
-│          ▼ (Docker SDK: stop/quarantine/update)                             │
-│   ┌──────────────┐                                                          │
-│   │ Audit Ledger │  ← append-only, tamper-evident PostgreSQL triggers       │
-│   └──────────────┘                                                          │
-│                                                                             │
-│   PROACTIVE PATH (Phases 8–9)                                               │
-│   ┌──────────────┐   ┌───────────────┐   ┌────────────────────┐            │
-│   │ Shield Cache │──▶│ OPA Evaluator │──▶│  Admission Handler │            │
-│   │ (NATS-fed)   │   │  (Rego Policy)│   │  POST /v1/admit    │            │
-│   └──────────────┘   └───────────────┘   └────────┬───────────┘            │
-│                                                    │                        │
-│                              ┌─────────────────────┼─────────────┐         │
-│                              ▼                     ▼             ▼         │
-│                     ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│                     │ Docker AuthZ │  │ K8s Webhook  │  │  Multi-Clust │  │
-│                     │   Plugin     │  │  (fail-close)│  │  Coherency   │  │
-│                     └──────────────┘  └──────────────┘  └──────────────┘  │
-│                                                                             │
-│   EMERGENCY PATH (Phase 9)                                                  │
-│   ┌──────────────────┐   ┌───────────────────┐   ┌─────────────────────┐  │
-│   │  Break-Glass     │   │ Elevation Detector │   │  Policy Distributor │  │
-│   │  Override (M-of-N│   │ (3-strikes lockout)│   │  (Canary Rollout)   │  │
-│   └──────────────────┘   └───────────────────┘   └─────────────────────┘  │
-└─────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                        REACTIVE PATH                            │
+│                                                                 │
+│  Discovery ──▶ Supply-Chain ──▶ Detection ──▶ Correlation      │
+│  (AssetID)     (ImageDigest)    (Fingerprint)  (Incident/Risk) │
+│                                                     │           │
+│              ┌──────────────────────────────────────▼───────┐  │
+│              │  NATS Event Backbone                         │  │
+│              │  zeraxis.events.<source>.<action>            │  │
+│              └──────────────────────────────────────┬───────┘  │
+│                                                     │           │
+│  ┌──────────────────────────────────────────────────▼───────┐  │
+│  │  Recommendation ──▶ [AUTHORIZATION GATE] ──▶ Executor   │  │
+│  │                           │                    │         │  │
+│  │              Human Authorization      Docker SDK Mutation│  │
+│  │              or Manual Attestation    (fail-closed,      │  │
+│  │                                        re-validates      │  │
+│  │                                        identity)         │  │
+│  └─────────────────────────────────────────────────┬────────┘  │
+│                                                     │           │
+│                              Execution Audit Ledger (append-only│
+│                              execution_state_transitions)       │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│                        PROACTIVE PATH                           │
+│                                                                 │
+│  incident.resolved ──▶ NATS ──▶ Shield Cache (5min TTL)       │
+│                                        │                        │
+│                                   OPA Evaluator                 │
+│                                   (Rego policy)                 │
+│                                        │                        │
+│                    ┌───────────────────┼────────────────┐      │
+│                    ▼                   ▼                ▼       │
+│            Docker AuthZ       K8s Webhook        Multi-Cluster  │
+│            Plugin             (fail-closed,      NATS Coherency │
+│            (blocks run)       2s timeout)        (wildcard sub) │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│                       EMERGENCY PATH                            │
+│                                                                 │
+│  Break-Glass Override (M-of-2 HMAC) ──▶ Elevation Detector    │
+│  PENDING ──▶ APPROVED ──▶ EXECUTED     (≥3/hour → POLICY_ABUSE│
+│           └──▶ EXPIRED (1h)             incident + user block) │
+│                                                                 │
+│  Policy Distributor: Canary Rollout (10% → 50% → 100%)        │
+│  Immutable K8s ConfigMaps per cluster                          │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## The Two Paths
 
-### Reactive Path — "Something bad happened, fix it"
+### Reactive Path
 
-| Step | Engine | Action |
-|------|--------|--------|
-| 1 | **Discovery** | Scans Docker API every 30s, catalogues running containers and their images |
-| 2 | **Supply-Chain** | Fetches image SBOMs, runs Trivy vulnerability scans, records CVEs |
-| 3 | **Runtime (Falco)** | Monitors kernel syscalls via eBPF, detects anomalous behaviour |
-| 4 | **Detection** | Correlates runtime events with supply-chain vulnerabilities, assigns severity |
-| 5 | **Correlation** | Groups findings into incidents, computes composite risk score |
-| 6 | **Executor** | Receives approved recommendation, executes Docker action (stop/quarantine/update) |
-| 7 | **Audit Ledger** | Records every state transition immutably |
+| Step | Engine | What Happens | Authorization? |
+|------|--------|-------------|---------------|
+| 1 | Discovery | Scans Docker API (read-only) every 30s; derives stable `AssetID` from container name | No |
+| 2 | Supply-Chain | Fetches SBOM, runs Trivy scan; records CVEs keyed by `ImageDigest` | No |
+| 3 | Runtime (Falco) | Monitors kernel syscalls via eBPF; emits normalized events | No |
+| 4 | Detection | Correlates runtime events with supply-chain data; generates findings with deterministic fingerprints | No |
+| 5 | Correlation | Groups findings into incidents; calculates risk score; generates remediation recommendations | No |
+| 6 | **Authorization** | Recommendation requires `APPROVED` authorization before execution | **Yes — explicit** |
+| 7 | Executor | Re-validates `AssetID` + `ContainerID` + `ImageDigest` against live Docker state; performs mutation | Only after step 6 |
+| 8 | Verification | Calls `ContainerInspect` to verify security postcondition; read-only | No |
+| 9 | Audit Ledger | All FSM transitions written to append-only `execution_state_transitions` | Automatic |
 
-The entire path from finding to execution is autonomous. Human attestation is optional and recorded, but not required by default.
+### Proactive Path
 
-### Proactive Path — "Block it before it runs"
-
-| Step | Component | Action |
-|------|-----------|--------|
-| 1 | **Shield Cache** | Materialized view of blocked fingerprints, fed by NATS `incident.resolved` events |
-| 2 | **OPA Evaluator** | Rego policy evaluation: is this image's SHA256 digest allowed? |
-| 3 | **Docker AuthZ Plugin** | Intercepts every `docker run`, blocks before container starts |
-| 4 | **K8s ValidatingWebhook** | Intercepts every Pod `CREATE`/`UPDATE`, fail-closed on timeout |
-| 5 | **Multi-Cluster Sync** | Publishes cache invalidations to all clusters via NATS wildcard |
+| Step | Component | What Happens |
+|------|-----------|-------------|
+| 1 | Shield Cache | Materialized view of blocked `ImageDigest` fingerprints, invalidated via NATS |
+| 2 | OPA Evaluator | Rego policy evaluation against active policy version |
+| 3 | Docker AuthZ Plugin | Intercepts `docker run`; blocks before container starts |
+| 4 | K8s ValidatingWebhook | Intercepts Pod CREATE/UPDATE; fail-closed with 2s timeout |
+| 5 | Multi-Cluster Sync | Publishes resolution events; other clusters invalidate their caches |
 
 ---
 
@@ -127,414 +148,349 @@ The entire path from finding to execution is autonomous. Human attestation is op
 ```
 ZERAXIS/
 ├── engines/
-│   ├── correlation/          # Incident correlation, risk model, recommendations
+│   ├── correlation/          # Incident lifecycle, risk model, recommendations, authorizations
 │   │   ├── internal/
 │   │   │   ├── api/          # HTTP API server
-│   │   │   ├── correlator/   # NATS consumer, incident grouping
-│   │   │   ├── models/       # Data models
-│   │   │   ├── recommender/  # Recommendation generation + recovery
+│   │   │   ├── correlator/   # NATS event consumer, incident grouping
+│   │   │   ├── models/       # Data models (Incident, Recommendation, FindingRef…)
+│   │   │   ├── recommender/  # Recommendation generation + recovery path
 │   │   │   ├── repository/   # PostgreSQL data layer
-│   │   │   └── risk/         # Risk scoring engine
+│   │   │   └── risk/         # Risk scoring engine (Model v1.0)
 │   │   ├── migrations/       # 013 migrations (001–013)
-│   │   ├── pkg/approvals/    # Approval workflow (human/auto)
-│   │   └── Dockerfile
+│   │   └── pkg/approvals/    # Authorization workflow (approve, revoke, human attestation)
 │   │
-│   ├── detection/            # Finding detection + temporal analysis
-│   │   ├── context/          # Container context resolver
+│   ├── detection/            # Finding detection + temporal correlation
+│   │   ├── context/          # Container context resolver (asset ↔ vulnerability matching)
 │   │   ├── migrations/
-│   │   ├── rules/rules.yaml  # Detection rules
-│   │   ├── tests/            # Detection + benchmark tests
-│   │   └── Dockerfile
+│   │   └── rules/rules.yaml  # Detection rule definitions
 │   │
-│   ├── discovery/            # Container inventory via Docker API
-│   │   ├── migrations/
-│   │   └── Dockerfile
+│   ├── discovery/            # Container asset inventory via Docker API
+│   │   ├── internal/
+│   │   │   ├── discovery/    # Scanner, reconciler, loop
+│   │   │   ├── models/       # Asset, AssetPort, AssetNetwork, Relationship
+│   │   │   └── repository/   # PostgreSQL data layer
+│   │   └── migrations/
 │   │
 │   ├── executor/             # Authoritative Docker action execution
 │   │   ├── internal/
-│   │   │   ├── docker/       # Docker SDK wrapper
-│   │   │   └── engine/       # FSM, identity verification, ledger
+│   │   │   ├── docker/       # Docker SDK wrapper (ContainerStop, NetworkDisconnect)
+│   │   │   └── engine/       # FSM, identity revalidation, ledger writes
 │   │   └── Dockerfile
 │   │
-│   ├── runtime/              # Falco event consumer + normalizer
-│   │   ├── falco/            # Falco config + rules
-│   │   ├── migrations/
-│   │   └── Dockerfile
+│   ├── runtime/              # Falco JSON event consumer + normalizer
+│   │   ├── falco/            # Falco config (zeraxis_config.yaml, rules.local.yaml)
+│   │   └── migrations/
 │   │
-│   ├── shield/               # Proactive admission control (Phase 8+9)
+│   ├── shield/               # Proactive admission control (Phases 8–9)
 │   │   ├── internal/
-│   │   │   ├── admission/    # HTTP handler for /v1/admit
-│   │   │   ├── breakglass/   # Override FSM + elevation detector
-│   │   │   ├── cache/        # Materialized cache + NATS invalidation
+│   │   │   ├── admission/    # POST /v1/admit handler
+│   │   │   ├── breakglass/   # Override FSM + HMAC validation + elevation detector
+│   │   │   ├── cache/        # Materialized cache + NATS invalidation + singleflight
 │   │   │   ├── docker/       # Docker AuthZ plugin
 │   │   │   ├── evaluator/    # OPA/Rego policy evaluation
-│   │   │   ├── integration/  # Phase 9 E2E test
-│   │   │   ├── k8s/          # ValidatingWebhook + policy distributor
-│   │   │   └── multicluster/ # NATS cross-cluster coherency
-│   │   ├── migrations/       # 004 migrations (001–004)
-│   │   └── go.mod
+│   │   │   ├── integration/  # Phase 9 E2E integration test
+│   │   │   ├── k8s/          # ValidatingWebhook + PolicyDistributor + RolloutManager
+│   │   │   └── multicluster/ # NATSCoherencyManager (cross-cluster invalidation)
+│   │   ├── migrations/       # 4 migrations (001–004)
+│   │   └── go.mod            # Shield has its own Go module
 │   │
-│   └── supply-chain/         # SBOM + vulnerability scanner
+│   └── supply-chain/         # SBOM generation + Trivy vulnerability scanning
 │       ├── internal/scanner/
-│       ├── migrations/
-│       └── Dockerfile
+│       └── migrations/
 │
 ├── infrastructure/
 │   └── docker/
-│       ├── docker-compose.yml   # Full platform stack
+│       ├── docker-compose.yml     # Full platform stack
 │       └── postgres/init.sql
 │
 ├── pkg/
-│   └── events/               # Shared event types, NATS publisher, subjects
-│       ├── event.go
-│       ├── types.go
-│       ├── admission_events.go
-│       ├── override_events.go
-│       └── publisher.go
+│   └── events/                    # Shared: event types, NATS subjects, publisher
+│       ├── event.go               # Envelope type
+│       ├── types.go               # EventType constants + GenerateSubject()
+│       ├── admission_events.go    # Shield-specific event types
+│       ├── override_events.go     # Break-glass + distribution event types
+│       └── publisher.go           # NATS publisher wrapper
 │
-└── services/                 # Demo target microservices (auth, product, payment, gateway)
+├── services/                      # Demo target microservices (monitored by ZERAXIS)
+│   ├── auth/                      # Auth service — returns mock token (demo only)
+│   ├── gateway/                   # Reverse proxy
+│   ├── payment/                   # Payment service
+│   └── product/                   # Product service
+│
+├── docs/
+│   ├── THREAT_MODEL.md
+│   ├── FAILURE_SEMANTICS.md
+│   └── LIMITATIONS.md
+│
+├── LICENSE
+├── SECURITY.md
+├── CONTRIBUTING.md
+└── README.md
 ```
 
 ---
 
 ## Engines
 
-### 1. Discovery Engine (Phase 2)
+### 1. Discovery Engine (Phase 2) — Port 8090
 
-**Port:** `8090`  
-**Module:** `github.com/pavanvanish/zeraxis/engines/discovery`
+Polls the Docker API (read-only socket mount) every 30 seconds and maintains a live inventory of containers.
 
-Polls the Docker socket every 30 seconds (read-only) and maintains a live inventory of all running containers, their images, network relationships, and metadata.
+**AssetID derivation:** `UUID(SHA-256("zeraxis:asset:" + containerName))` — stable across container recreation because it is derived from the container name, not the container ID.
 
-**Key behaviours:**
-- Container identity derived from OCI image digest (never tag)
-- Network graph: tracks which containers can communicate
-- Publishes `ASSET_DISCOVERED`, `ASSET_UPDATED`, `ASSET_REMOVED` to NATS
-- Self-discovers: includes itself in the inventory
+**Key tables:** `discovery_assets`, `discovery_asset_networks`, `discovery_asset_ports`, `discovery_relationships`
 
-**Docker socket access:** Read-only (`/var/run/docker.sock:ro`)
+**Note:** The Discovery Engine has no dedicated unit test files. It is exercised through integration testing in downstream engines.
 
 ---
 
-### 2. Supply-Chain Engine (Phase 3)
+### 2. Supply-Chain Engine (Phase 3) — Port 8091
 
-**Port:** `8091`  
-**Module:** `github.com/pavanvanish/zeraxis/engines/supply-chain`
+Scans images discovered by the Discovery Engine. Generates SBOMs and runs Trivy vulnerability analysis. Records all findings keyed by `ImageDigest`.
 
-Scans every image discovered by the Discovery Engine. Fetches SBOMs (Software Bill of Materials), runs Trivy vulnerability analysis, and stores findings with their OCI SHA256 digest as the authoritative identity.
+**Identity enforcement:** Migration `002_cleanup_mutable_identities.sql` removes any records using mutable tag-based identity. Only `sha256:<hash>` digests are authoritative.
 
-**Key behaviours:**
-- Identity: `sha256:<64hex>` — tags are non-authoritative
-- Mutation prevention: `002_cleanup_mutable_identities.sql` removes any tag-based records
-- CVEs stored with severity, CVSS score, and affected package
-- Publishes `VULNERABILITY_FOUND`, `SCAN_COMPLETED` to NATS
+**Key tables:** `supply_chain_images`, `supply_chain_vulnerabilities`, `supply_chain_sboms`, `supply_chain_scans`, `supply_chain_packages`
 
-**No Docker socket access** — pulls from internal registry only.
+**Dependency:** Requires Trivy to be available in the engine container.
+
+**Note:** The Supply-Chain Engine has no dedicated unit test files.
 
 ---
 
-### 3. Runtime Engine / Falco (Phase 5)
+### 3. Runtime Engine + Falco (Phase 5) — Port 8092
 
-**Port:** `8092`  
-**Module:** `github.com/pavanvanish/zeraxis/engines/runtime`
+Falco monitors container syscalls via eBPF. The Runtime Engine tails Falco's JSONL output, resolves container identity via the Discovery API, and writes normalized events to PostgreSQL + NATS.
 
-Falco runs as a sidecar, monitoring container syscalls via eBPF. The Runtime Engine tails Falco's JSONL output, resolves container identity via the Discovery API, normalizes events into the unified envelope schema, and writes to PostgreSQL + NATS.
+**Falco capabilities:** `SYS_ADMIN`, `BPF`, `PERFMON`, `SYS_RESOURCE`, `SYS_PTRACE` — explicit grants, no `privileged: true`.
 
-**Falco capabilities (minimum required, no `privileged: true`):**
-- `SYS_ADMIN` — BPF ring buffer
-- `BPF` — eBPF program loading
-- `PERFMON` — perf events
-- `SYS_RESOURCE` — memory locking for BPF maps
-- `SYS_PTRACE` — process inspection
+**Shared volume:** `falco_events:/var/run/falco` — Falco writes, Runtime Engine reads.
 
-**Shared volume:** `falco_events:/var/run/falco` (Falco writes, Runtime Engine reads)
+**Note:** The Runtime Engine has no dedicated unit test files.
 
 ---
 
-### 4. Detection Engine (Phase 6)
+### 4. Detection Engine (Phase 6) — Port 8093
 
-**Port:** `8093`  
-**Module:** `github.com/pavanvanish/zeraxis/engines/detection`
+Consumes runtime events from NATS, correlates with supply-chain vulnerability data, and generates findings. Applies rule-based temporal analysis (correlation windows, sequence detection).
 
-Consumes runtime events from NATS, correlates them against supply-chain vulnerability data, and generates findings with assigned severity. Applies rule-based temporal analysis (e.g., exploit attempt within 5 minutes of known CVE exploitation window).
+**Fingerprint:** Deterministically derived from `(rule_id, rule_version, asset_id, image_digest, time_bucket)`. Callers cannot inject an arbitrary fingerprint.
 
-**Key files:**
-- [`rules/rules.yaml`](engines/detection/rules/rules.yaml) — detection rules
-- [`context/resolver.go`](engines/detection/context/) — enriches events with asset context
+**Rules file:** `engines/detection/rules/rules.yaml`
 
 ---
 
 ### 5. Correlation Engine (Phase 6)
 
-**Module:** `github.com/pavanvanish/zeraxis/engines/correlation`
+The central state machine. Groups findings into incidents, computes risk scores, generates recommendations, manages the authorization workflow, and drives the execution lifecycle.
 
-The central intelligence hub. Groups findings into incidents, computes composite risk scores (static + dynamic), generates remediation recommendations, manages the approval workflow, and drives the execution lifecycle.
-
-**Packages:**
-| Package | Responsibility |
-|---------|---------------|
-| `correlator` | NATS consumer, incident grouping logic |
-| `risk` | Risk scoring: `static_risk = base_severity × recency × exposure`, `dynamic_risk += runtime_penalty` |
-| `recommender` | Recommendation generation: stop, quarantine, update, isolate |
-| `repository` | PostgreSQL data layer, all 13 migrations |
-| `pkg/approvals` | Human and automated approval workflow |
-
-**Risk Score Formula:**
-```
-static_risk  = f(CVE severity, recency, network exposure)
-dynamic_risk = g(runtime anomaly type, frequency)
-composite    = max(static_risk, dynamic_risk) + correlation_bonus
-```
-
-**13 Migrations:**
-```
-001 incidents           → Core incident table
-002 risk_model          → Risk scoring columns
-003 recommendations     → Remediation recommendations
-004 recommendation_targets
-005 execution_authorizations
-006 execution_results
-007 recommendation_status_update
-008 execution_verification
-009 recovery_lineage
-010 execution_audit_ledger   ← append-only trigger
-011 recommendation_executed_status
-012 recommendation_investigation_status
-013 human_attestations        ← M-of-N manual approval records
-```
+**Key packages:**
+- `correlator` — NATS consumer, incident fingerprint grouping
+- `risk` — Risk Model v1.0 (see [Risk Model](#risk-model))
+- `recommender` — Recommendation generation + recovery path
+- `repository` — PostgreSQL data layer with 13 migrations
+- `pkg/approvals` — Authorization workflow: approve, revoke, human investigation, attestation
 
 ---
 
 ### 6. Executor Engine (Phase 7)
 
-**Module:** `github.com/pavanvanish/zeraxis/engines/executor`
+The only engine with write access to the Docker socket. Executes remediation actions **only** after authorization and identity revalidation.
 
-Receives approved execution authorizations and performs the actual Docker action using the Docker SDK. The executor is **authoritative** — it is the single source of truth for whether a remediation action actually occurred.
+**Actions supported:** `STOP_CONTAINER`, `QUARANTINE_ASSET` (network isolation)
 
-**FSM:**
-```
-PENDING → APPROVED → EXECUTING → EXECUTED
-                              └→ FAILED
-                   └→ ABANDONED (authorization expired)
-```
+**Identity revalidation (before every Docker mutation):**
+1. Live container found for `target_container_id`
+2. `target_container_id` matches live Docker inspect
+3. `target_image_digest` found in live container's `RepoDigests` (canonical `sha256:` form)
+4. `ImageID` values explicitly rejected as non-authoritative
 
-**Identity verification:** Before executing, the Executor re-derives the OCI digest from the live running container and compares it against the approved recommendation. Digest mismatch = abort.
-
-**Docker socket access:** Read-write (required for `stop`, `disconnect`, `update`)
-
-**Audit ledger:** Every state transition is written to `execution_audit_ledger` with append-only trigger. No `UPDATE` or `DELETE` is possible.
-
-**Security tests:**
-- `executor_security_test.go` — digest spoofing, unauthorized execution, replay attacks
-- `executor_ledger_test.go` — append-only enforcement
-- `executor_verification_test.go` — post-execution verification
+See [Execution Authorization FSM](#execution-authorization-fsm).
 
 ---
 
-### 7. Shield Engine (Phase 8)
+### 7. Shield Engine (Phase 8) — Ports 8094, 8095
 
-**Ports:** `8094` (admission API), `8095` (Docker AuthZ plugin)  
-**Module:** `github.com/pavanvanish/zeraxis/engines/shield`
+**Admission Handler (`/v1/admit`):** Evaluates image digest requests against cache + OPA. 50ms hard timeout. Fail-closed.
 
-The proactive enforcement layer. Before any container starts (Docker or Kubernetes), Shield evaluates the image's OCI digest against the active OPA policy and the materialized cache of known-bad fingerprints.
+**Cache:** In-process materialized view. 5-minute TTL. Singleflight coalescing (100 concurrent requests for the same fingerprint hit the DB once). Invalidated via NATS `zeraxis.events.*.correlation.incident.resolved`.
 
-**Components:**
+**OPA Evaluator:** Rego policy evaluation. Policy versioning FSM: `DRAFT → STAGING → ACTIVE → DEPRECATED → RETIRED`. Exactly one `ACTIVE` policy at any time.
 
-#### Cache (`internal/cache/`)
-- In-memory map with 5-minute TTL
-- Pre-populated from PostgreSQL on startup
-- Invalidated in real-time via NATS `zeraxis.events.*.correlation.incident.resolved`
-- Singleflight coalescing: 100 concurrent requests for the same fingerprint hit the DB exactly once
-- SLA: cache hit ~2µs, invalidation propagation <500ms
-
-#### OPA Evaluator (`internal/evaluator/`)
-- Loads Rego policy from `policy_definitions` table
-- Policy versioning FSM: `DRAFT → STAGING → ACTIVE → DEPRECATED → RETIRED`
-- Exactly one `ACTIVE` policy enforced at any time
-- Evaluation: ~2.5ms
-
-#### Admission Handler (`internal/admission/`)
-- `POST /v1/admit` — evaluates fingerprint, returns `{ allowed, reason, decision_id }`
-- 50ms hard timeout (fail-closed)
-- All decisions logged to `admission_decisions` table
-
-#### Docker AuthZ Plugin (`internal/docker/`)
-- Intercepts Docker daemon requests at `POST /AuthzPlugin.AuthZReq`
-- Extracts image reference, resolves to OCI digest, queries admission handler
-- Blocks `docker run` before container starts
-
-**Adversarial tests (all -race passing):**
-- `thundering_herd_test.go` — 100 concurrent requests, singleflight proven
-- `cache_invalidation_sla_test.go` — NATS → cache → allow within 500ms
-- `identity_spoofing_test.go` — digest is authoritative over tags/labels
+**Docker AuthZ Plugin:** Intercepts `docker run` before container starts. Calls admission handler. Blocks if evaluation fails for any reason.
 
 ---
 
-### 8. Break-Glass Service (Phase 9)
+### 8. Break-Glass Override Service (Phase 9)
 
-**Package:** `engines/shield/internal/breakglass/`
+Emergency admission bypass requiring M-of-2 HMAC-SHA256 signatures.
 
-Emergency override system. When a legitimate image must be admitted despite being blocked (e.g., production hotfix), authorized operators can request a temporary override with full cryptographic accountability.
+**FSM:** `PENDING → APPROVED → EXECUTED`, or `EXPIRED` after 1 hour.
 
-#### Override Service (`override_service.go`)
+**Elevation Detector:** ≥3 override requests per user per rolling 1-hour window → automatic `POLICY_ABUSE` incident (severity `CRITICAL`) + user block (`ON CONFLICT DO NOTHING` ensures concurrency safety).
 
-**FSM:**
-```
-OVERRIDE_REQUESTED
-    │
-    ├─ [signature_1 valid] → PENDING (1/2)
-    ├─ [signature_2 valid] → APPROVED (2/2 threshold met)
-    │                              │
-    │                       [execute call] → EXECUTED
-    │
-    └─ [expires after 1h] → EXPIRED
-```
+**HMAC:** `HMAC-SHA256(requestID|approverID, SHIELD_HMAC_SECRET)`
 
-**HMAC Protocol:**
-```
-payload   = "<request_id>|<approver_id>"
-signature = HMAC-SHA256(payload, SHIELD_HMAC_SECRET)
-```
-
-**Revocation:** An approver can revoke their signature before the threshold is met. After `APPROVED` state, revocation is blocked.
-
-#### Elevation Detector (`elevation_detector.go`)
-
-Monitors the rolling 1-hour override request window per user. If a user submits ≥3 overrides within 1 hour:
-
-1. User is inserted into `shield_blocked_users` (`ON CONFLICT DO NOTHING` — concurrency-safe)
-2. `ELEVATION_TRIGGERED` event written to `policy_audit_trail`
-3. `POLICY_ABUSE` incident published to `zeraxis.events.correlation.incident.policy_abuse`
-4. Correlation engine receives event, creates `CRITICAL` severity incident
-5. All subsequent override requests from that user return `ErrUserBlocked`
-
-**Tests:** 7/7 (override) + 6/6 (elevation)
+**Audit:** All transitions written to `policy_audit_trail` (append-only).
 
 ---
 
-### 9. K8s Webhook + Policy Distributor (Phase 9)
+### 9. K8s Webhook + Policy Distributor (Phase 9) — Port 8096
 
-**Package:** `engines/shield/internal/k8s/`
+**ValidatingWebhook:** Intercepts Pod `CREATE`/`UPDATE` cluster-wide. Evaluates all containers (including init and ephemeral). `failurePolicy: Fail`, `timeoutSeconds: 2`.
 
-#### ValidatingWebhook Handler (`webhook_handler.go`)
-
-Implements the Kubernetes `ValidatingAdmissionWebhook` protocol. Intercepts every Pod `CREATE` and `UPDATE` operation cluster-wide.
-
-```
-POST /v1/k8s/validate
-Content-Type: application/json
-Body: AdmissionReview (v1)
-
-Response: AdmissionReview with Response.Allowed = true/false
-```
-
-**Behaviour:**
-- Extracts all images from `spec.containers[]`, `spec.initContainers[]`, `spec.ephemeralContainers[]`
-- Evaluates each against Shield's `Evaluator` interface (cache + OPA)
-- **Fast-fail:** First blocked image causes entire pod to be rejected
-- **2-second hard timeout** via `context.WithTimeout` — deadline exceeded → `allowed=false`
-- `AdmissionResponse.UID` always echoes `AdmissionRequest.UID` (K8s requirement)
-- Measured P99: **6.6ms** (151× under 1s SLA)
-
-**K8s webhook registration:**
-```yaml
-apiVersion: admissionregistration.k8s.io/v1
-kind: ValidatingWebhookConfiguration
-metadata:
-  name: zeraxis-shield
-webhooks:
-  - name: shield.zeraxis.io
-    admissionReviewVersions: ["v1"]
-    sideEffects: None
-    rules:
-      - apiGroups: [""]
-        apiVersions: ["v1"]
-        operations: ["CREATE", "UPDATE"]
-        resources: ["pods"]
-    clientConfig:
-      service:
-        name: zeraxis-shield
-        namespace: zeraxis
-        path: /v1/k8s/validate
-    failurePolicy: Fail          # fail-closed
-    timeoutSeconds: 2
-```
-
-#### Policy Distributor (`policy_distributor.go`)
-
-Manages policy distribution to K8s clusters via immutable ConfigMaps, with progressive canary rollout.
-
-**Canary Stages:** `10% → 50% → 100%`
-
-Cluster selection is **deterministic**: clusters are sorted alphabetically and the first `ceil(N × pct / 100)` are selected. The same cluster always receives the policy first at 10%.
-
-**Rollback:** Instant 100% redeployment of the previous known-good snapshot. Sets bad snapshot to `ROLLED_BACK` status.
-
-**ConfigMap format:**
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: shield-policy-<cluster_id>
-  namespace: zeraxis
-  labels:
-    cluster_id: <id>
-    snapshot_id: <uuid>
-data:
-  policy.rego: |
-    package shield.admission
-    ...
-immutable: true
-```
-
-**Tests:** 5/5 (distributor) + 5/5 (webhook)
+**PolicyDistributor:** Pushes OPA policies to K8s clusters as immutable ConfigMaps (`Immutable: true`). Canary rollout: 10% → 50% → 100% (deterministic by sorted cluster name).
 
 ---
 
-### 10. Multi-Cluster Coherency (Phase 9)
+### 10. Multi-Cluster NATS Coherency (Phase 9)
 
-**Package:** `engines/shield/internal/multicluster/`
+**Subscribe:** `zeraxis.events.*.correlation.incident.resolved`  
+**Publish:** `zeraxis.events.<own_cluster_id>.correlation.incident.resolved`  
+**Loopback filter:** Events from own cluster are ignored.  
+**Startup sync:** `nc.Flush()` after subscribe prevents delivery race.
 
-#### NATSCoherencyManager (`nats_coherency.go`)
+**Limitation:** NATS Core — events missed during partition are permanently lost. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
-Each cluster's Shield service subscribes to all other clusters' resolution events:
+---
+
+## Risk Model
+
+**Model version:** 1.0 (`const ModelVersion = "1.0"` in `engines/correlation/internal/risk/risk.go`)
+
+### Static Risk
 
 ```
-Subscribe: zeraxis.events.*.correlation.incident.resolved
-Publish:   zeraxis.events.<own_cluster_id>.correlation.incident.resolved
+baseScore:
+  CRITICAL → 80
+  HIGH     → 60
+  MEDIUM   → 40
+  LOW      → 20
+  INFO / UNKNOWN → 0
+
+PolicyBlockModifier: if policy == "BLOCK" → +20
+
+StaticRisk = min(100, baseScore + PolicyBlockModifier)
 ```
 
-**Loopback filter:** Events where `event.ClusterID == localClusterID` are ignored — local incidents are handled by the local evaluation engine directly.
+### Dynamic Risk
 
-**Startup race prevention:** `nc.Flush()` is called synchronously after `nc.Subscribe()` to ensure the NATS server has registered the subscription before any tests or events can be published.
+```
+baseDynamic = baseSeverityScore
+              × TemporalDensityMultiplier
+              × AttackChainModifier
 
-**Partition behaviour (NATS Core):** Events published during a network partition are permanently lost. Manual re-publish of affected fingerprints is required after recovery. (NATS JetStream with durable consumers is a Phase 10 candidate.)
+TemporalDensityMultiplier = 1.0 + (min(20, findingCount) × 0.05)
+  [range: 1.0x to 2.0x]
 
-**SLA:** Cross-cluster invalidation measured at ~11ms (45× under 500ms target).
+AttackChainModifier:
+  IMPACT           → 2.0×
+  NETWORK_ACTIVITY → 1.5×
+  EXECUTION        → 1.25×
+  EXPOSURE/UNKNOWN → 1.0×
 
-**Tests:** 6/6 (local, remote, multi-cluster, idempotency, ordering, partition recovery)
+Capped at 100.
+
+DynamicRisk = decayed(baseDynamic):
+  silence = hours since lastSeen
+  if silence >= 24h → DynamicRisk = 0
+  else → DynamicRisk = round(baseDynamic × (1 - silence/24))
+```
+
+### Combined Risk
+
+```
+CombinedRisk = round(min(100, StaticRisk × 0.4 + DynamicRisk × 0.6))
+```
+
+### Risk Levels
+
+| Score | Level |
+|-------|-------|
+| 0–19 | INFO |
+| 20–39 | LOW |
+| 40–69 | MEDIUM |
+| 70–89 | HIGH |
+| 90–100 | CRITICAL |
+
+### Notes
+
+- Confidence is calculated separately from risk (based on evidence strength: STRONG/MEDIUM/WEAK/UNKNOWN)
+- `UNKNOWN` supply-chain context does **not** mean SAFE — `baseScore = 0` for `UNKNOWN` severity, but the incident still exists
+- Dynamic risk decays to 0 after 24 hours of silence
+- No AI or LLM is involved in risk calculation — it is entirely deterministic
+
+### Attack Chain States
+
+`UNKNOWN → EXPOSURE → EXECUTION → NETWORK_ACTIVITY → IMPACT`
+
+The highest state with evidence wins. Detection rule IDs are mapped to states in the correlator.
+
+---
+
+## Execution Authorization FSM
+
+```
+Correlation Engine:
+  [recommendation PROPOSED]
+       │
+       ▼
+  [APPROVED by authorizer]
+       │
+       ├─── expired (> 1h) ──▶ FAILED (no mutation)
+       ├─── incident RESOLVED ──▶ FAILED (no mutation)
+       ├─── ContainerID mismatch ──▶ FAILED (no mutation)
+       ├─── ImageDigest mismatch ──▶ FAILED (no mutation)
+       ▼
+  EXECUTING (claimed by Executor, TX1 commit)
+       │
+       ├─── Docker mutation fails ──▶ FAILED
+       │                              (recovery recommendation generated)
+       ▼
+  EXECUTED
+       │
+       ▼
+  [Verification: ContainerInspect]
+       ├─── postcondition satisfied ──▶ verification_status = VERIFIED
+       └─── postcondition not met  ──▶ verification_status = FAILED
+                                       (recovery recommendation generated)
+
+Human paths (Correlation Engine / Approvals):
+  MANUAL_INVESTIGATION_REQUIRED
+       │
+       ├─── operator submits attestation (OUTCOME_MANUALLY_REMEDIATED)
+       │         → human_remediation_attestations record created
+       │         → recommendation status → MANUALLY_REMEDIATED
+       │         → incident → RESOLVED
+       │
+       └─── operator submits attestation (OUTCOME_SAFE_TO_RETRY)
+                 → fresh recommendation created (new recommendation_id)
+                 → new authorization required
+```
+
+**All FSM transitions are written to `execution_state_transitions` (append-only, `BEFORE UPDATE OR DELETE` trigger raises exception).**
 
 ---
 
 ## Event Backbone (NATS)
 
-ZERAXIS uses **NATS Core** (fire-and-forget pub/sub) as its event backbone. All inter-engine communication goes through NATS.
+ZERAXIS uses **NATS Core** (fire-and-forget). Database writes happen **before** NATS publish. NATS publish failure does not roll back the database. See [docs/FAILURE_SEMANTICS.md](docs/FAILURE_SEMANTICS.md).
 
-### Subject Naming Convention
+### Subject Convention
 
 ```
 zeraxis.events.<source>.<action>
 ```
 
-Examples:
+### Key Subjects
 
-| Subject | Publisher | Subscriber |
-|---------|-----------|-----------|
+| Subject | Publisher | Subscriber(s) |
+|---------|-----------|--------------|
 | `zeraxis.events.discovery.asset.discovered` | Discovery | Supply-Chain |
 | `zeraxis.events.supplychain.vulnerability.found` | Supply-Chain | Detection |
 | `zeraxis.events.detection.finding.created` | Detection | Correlation |
 | `zeraxis.events.correlation.incident.resolved` | Correlation | Shield Cache |
-| `zeraxis.events.<cluster>.correlation.incident.resolved` | Shield (per cluster) | All other clusters |
+| `zeraxis.events.<cluster_id>.correlation.incident.resolved` | Shield (per cluster) | All other clusters |
 | `zeraxis.events.correlation.incident.policy_abuse` | Elevation Detector | Correlation Engine |
 
 ### Subject Generation
@@ -552,116 +508,145 @@ func GenerateSubject(source, eventType string) string {
 
 ## Database Schema
 
-All state is stored in a single PostgreSQL database (`zeraxis`). Tables are grouped by engine:
+All state is stored in a single PostgreSQL database. Tables are append-only where noted.
 
-### Discovery
-```sql
-discovery_assets          -- Container inventory (id, image_digest, name, status, network)
-discovery_network_links   -- Container-to-container network relationships
-```
+### Discovery (2 migrations)
 
-### Supply-Chain
-```sql
-supply_chain_images       -- Scanned images (digest, registry, name, scan_status)
-supply_chain_vulnerabilities -- CVEs (id, image_id, cve_id, severity, cvss_score, pkg)
-supply_chain_sboms        -- SBOM records
-```
+| Table | Description |
+|-------|-------------|
+| `discovery_assets` | Container inventory (AssetID, ContainerID, ImageDigest, status) |
+| `discovery_asset_networks` | Container network memberships |
+| `discovery_asset_ports` | Container port mappings |
+| `discovery_relationships` | Container-to-container network relationships |
+| `discovery_events` | Discovery event log |
 
-### Detection
-```sql
-detection_findings        -- Correlated findings (severity, source, asset_id, image_id)
-```
+### Supply-Chain (3 migrations)
+
+| Table | Description |
+|-------|-------------|
+| `supply_chain_images` | Scanned images (keyed by ImageDigest) |
+| `supply_chain_vulnerabilities` | CVEs per image (severity, CVSS, package) |
+| `supply_chain_sboms` | SBOM records |
+| `supply_chain_scans` | Scan history |
+| `supply_chain_packages` | Package inventory |
+| `supply_chain_asset_images` | Asset ↔ image mapping |
+
+### Detection (1 migration)
+
+| Table | Description |
+|-------|-------------|
+| `findings` | Detected security findings |
+| `finding_events` | Events that contributed to each finding |
 
 ### Correlation (13 migrations)
-```sql
-incidents                       -- Core incident records
-risk_scores                     -- static_risk, dynamic_risk, composite
-recommendations                 -- Remediation actions (stop/quarantine/update/isolate)
-recommendation_targets          -- Which assets each recommendation applies to
-execution_authorizations        -- Approved execution requests
-execution_results               -- Outcomes of executor actions
-execution_audit_ledger          -- IMMUTABLE (append-only trigger)
-recovery_lineage                -- Links execution back to incident
-human_attestations              -- M-of-N human approval records
-```
+
+| Table | Description | Immutable? |
+|-------|-------------|-----------|
+| `incidents` | Core incident records (fingerprint, status, risk scores) | No |
+| `incident_findings` | Many-to-many: incidents ↔ findings | No |
+| `incident_recommendations` | Remediation recommendations (status FSM: PROPOSED → MANUALLY_REMEDIATED) | No |
+| `execution_authorizations` | Approved execution requests | No |
+| `execution_results` | Executor action outcomes + verification status | No |
+| `execution_state_transitions` | FSM transition ledger | **Yes — append-only trigger** |
+| `human_remediation_attestations` | Operator-submitted manual remediation records (Phase 7.8) | No |
+
+> **About migration 013:** `013_human_attestations.sql` creates the `human_remediation_attestations` table for Phase 7.8 human investigation/manual remediation workflows. This is **not** the Phase 9 M-of-N break-glass system. The break-glass schema is in `engines/shield/migrations/003_override_ledger_complete.sql`.
 
 ### Shield (4 migrations)
+
+| Table | Description | Immutable? |
+|-------|-------------|-----------|
+| `policy_definitions` | OPA Rego policies (versioning FSM) | No |
+| `admission_requests` | Admission decision log | No |
+| `shield_cache_state` | Materialized cache backing store | No |
+| `override_requests` | Break-glass override requests (Phase 9) | No |
+| `override_approvals` | Per-approver HMAC signatures | **Yes — append-only trigger** (exception: `revoked_at` may be set once) |
+| `policy_audit_trail` | All Shield events log | **Yes — append-only trigger** |
+| `override_ledger` | Override execution history | **Yes — append-only trigger** |
+| `k8s_policy_snapshots` | Policy versions for K8s distribution | No |
+| `k8s_cluster_policy_state` | Per-cluster current + previous snapshot | No |
+| `k8s_webhook_registrations` | Registered webhook endpoints | No |
+
+### Append-Only Trigger Pattern
+
 ```sql
-policy_definitions              -- OPA Rego policy text + version FSM
-admission_decisions             -- Every admit/block decision logged
-cache_state                     -- Materialized cache backing store
-override_requests               -- Break-glass request records
-override_approvals              -- Per-approver HMAC signatures (append-only trigger)
-policy_audit_trail              -- IMMUTABLE — all Shield events (append-only trigger)
-shield_blocked_users            -- Users blocked by elevation detector
-k8s_policy_snapshots            -- Policy versions for K8s distribution
-k8s_cluster_policy_state        -- Per-cluster current + previous snapshot
-k8s_webhook_registrations       -- Registered webhook endpoints per cluster
-```
-
-### Immutability Triggers
-
-Three tables have PostgreSQL triggers that unconditionally raise an exception on any `UPDATE` or `DELETE`:
-
-```sql
--- Example trigger pattern (applied to all three)
 CREATE FUNCTION prevent_modification() RETURNS trigger AS $$
 BEGIN
-    RAISE EXCEPTION 'This table is append-only. No modifications permitted.';
+    RAISE EXCEPTION 'This table is append-only. Updates and deletes are prohibited.';
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER prevent_ledger_modification
-    BEFORE UPDATE OR DELETE ON execution_audit_ledger
+CREATE TRIGGER enforce_append_only
+    BEFORE UPDATE OR DELETE ON execution_state_transitions
     FOR EACH ROW EXECUTE FUNCTION prevent_modification();
 ```
 
-Tables: `execution_audit_ledger`, `policy_audit_trail`, `override_approvals`
+**Exception:** `override_approvals.revoked_at` may be updated exactly once (from `NULL` to a timestamp) when an approver revokes their signature before the threshold is met. This is the only permitted UPDATE on any of the append-only tables.
 
 ---
 
 ## Test Coverage
 
-| Engine / Package | Test File(s) | Tests | Notes |
-|-----------------|-------------|-------|-------|
-| Shield / admission | `handler_test.go` | 4 | API, SLA |
-| Shield / admission | `thundering_herd_test.go` | 1 | 100 concurrent, singleflight |
-| Shield / admission | `identity_spoofing_test.go` | 3 | Digest authority |
-| Shield / cache | `cache_test.go` | — | Cache hit/miss/TTL |
-| Shield / cache | `invalidation_sla_test.go` | 2 | NATS → cache < 500ms |
-| Shield / evaluator | `evaluator_test.go` | — | OPA policy eval |
-| Shield / docker | `authz_plugin_test.go` | — | AuthZ intercept |
-| Shield / breakglass | `override_service_test.go` | 7 | Full FSM |
-| Shield / breakglass | `elevation_detector_test.go` | 6 | 3-strikes, concurrency |
-| Shield / k8s | `webhook_handler_test.go` | 5 | Timeout, multi-container |
-| Shield / k8s | `policy_distributor_test.go` | 5 | Canary 10/50/100%, rollback |
-| Shield / multicluster | `nats_coherency_test.go` | 6 | Remote, partition |
-| Shield / integration | `phase9_e2e_test.go` | 1 | Full 6-step E2E |
-| Correlation / correlator | `correlator_test.go` | — | Incident grouping |
-| Correlation / correlator | `execution_handler_test.go` | — | Auth flow |
-| Correlation / recommender | `recommender_test.go` + `recovery_test.go` | — | Recs + recovery |
-| Correlation / repository | `*.test.go` (6 files) | — | Ledger, identity, approvals |
-| Correlation / risk | `risk_test.go` | — | Score calculation |
-| Correlation / approvals | `service_test.go`, `concurrency_test.go`, `resolve_test.go` | — | Workflow |
-| Executor / engine | `executor_test.go` + security/ledger/verification | — | FSM, identity |
-| Detection | `detection_test.go`, `temporal_test.go`, `benchmark_test.go` | — | |
+**Total test functions:** 183 (`func Test...` across all `_test.go` files in `engines/`)
 
-**Total: 139 tests, all passing with `-race` flag**
+| Engine | Test Files | Approx. Tests | Infrastructure Needed |
+|--------|-----------|--------------|----------------------|
+| Correlation | 9 files | ~82 | PostgreSQL + NATS |
+| Shield | 11 files | ~51 | Varies (see below) |
+| Executor | 9 files | ~39 | PostgreSQL + Docker |
+| Detection | 4 files | ~11 | PostgreSQL |
+| Discovery | 0 files | 0 | — (no unit tests) |
+| Supply-Chain | 0 files | 0 | — (no unit tests) |
+| Runtime | 0 files | 0 | — (no unit tests) |
+
+### Tests by Category
+
+**No infrastructure required (run anywhere):**
+- `engines/shield/internal/k8s/` — `TestWebhookHandler_*` (5 tests, use `net/http/httptest`)
+- `engines/correlation/internal/risk/` — risk scoring unit tests (pure computation)
+- `engines/executor/internal/engine/digest_test.go` — digest validation unit tests
+
+**Requires PostgreSQL only:**
+- Most of `engines/correlation/`, `engines/executor/`, `engines/shield/internal/evaluator/`, `engines/shield/internal/breakglass/`
+
+**Requires PostgreSQL + NATS:**
+- `engines/shield/internal/multicluster/`
+- `engines/shield/internal/integration/` (Phase 9 E2E)
+- `engines/shield/internal/cache/invalidation_sla_test.go`
+- `engines/executor/internal/engine/executor_integration_test.go`
+
+**Requires Docker socket + PostgreSQL + NATS:**
+- `engines/executor/internal/engine/executor_integration_test.go` (`TestIntegration_DockerNATSExecution`)
+
+### Verification Status
+
+| Category | Status |
+|----------|--------|
+| Pure unit tests (no infra) | ✓ Verified — pass without any infrastructure |
+| DB-only integration tests | Verified when Postgres is running (lab environment) |
+| DB + NATS integration tests | Verified when both are running (lab environment) |
+| Docker-dependent tests | Verified in the lab environment with Docker running |
+| Runtime/Discovery/Supply-Chain | **Not unit tested** — no test files exist for these engines |
+
+Tests that require infrastructure are written to `t.Skipf(...)` when the dependency is unavailable, not `t.Fatalf(...)`. Skipped tests are not counted as passing.
 
 ---
 
-## SLA Evidence
+## Project Status and Phase Table
 
-| Metric | Target | Measured | Factor |
-|--------|--------|----------|--------|
-| Cache hit latency | < 5ms | ~2µs | 2500× |
-| OPA policy evaluation | < 50ms | 2.48ms | 20× |
-| Admission P99 (Thundering Herd) | < 50ms | 1.04ms | 48× |
-| NATS cache invalidation | < 500ms | 9.2ms | 54× |
-| Cross-cluster coherency | < 500ms | ~11ms | 45× |
-| K8s webhook total P99 | < 1s | 6.6ms | 151× |
-| Break-glass approve | < 10ms | 0.8ms | 12× |
-| Policy abuse detection | < 10ms | 2.1ms | 4× |
+| Phase | Name | Implementation | Unit Tested | Runtime Verified | Key Deliverable |
+|-------|------|---------------|-------------|-----------------|-----------------|
+| 1 | Local Lab | ✓ Complete | N/A | ✓ Verified | Docker Compose, Postgres, NATS stack |
+| 2 | Discovery Engine | ✓ Complete | ✗ No unit tests | Verified (lab) | Asset inventory, AssetID derivation |
+| 3 | Supply-Chain Engine | ✓ Complete | ✗ No unit tests | Verified (lab) | SBOM + Trivy CVE scanning |
+| 4 | Event Backbone | ✓ Complete | Partial | Verified (lab) | NATS subjects, unified envelope |
+| 5 | Runtime Engine + Falco | ✓ Complete | ✗ No unit tests | Verified (lab) | eBPF syscall monitoring |
+| 6 | Detection + Correlation | ✓ Complete | ✓ Unit tested | Verified (lab) | Risk Model v1.0, incident grouping |
+| 7 | Execution Boundary | ✓ Complete | ✓ Extensively tested | Verified (lab) | Authorized execution, human attestation, ledger |
+| 8 | Shield (Proactive) | ✓ Complete | ✓ Unit tested | Verified (lab) | Admission cache, OPA, Docker AuthZ |
+| 9 | K8s + Break-Glass + Multi-Cluster | ✓ Complete | ✓ Unit + E2E tested | Verified (lab) | Webhook, canary rollout, coherency |
+
+**Overall:** All 9 phases are implemented. Unit test coverage exists for Phases 6–9. Phases 2, 3, and 5 (Discovery, Supply-Chain, Runtime) have no unit test files.
 
 ---
 
@@ -669,20 +654,29 @@ Tables: `execution_audit_ledger`, `policy_audit_trail`, `override_approvals`
 
 ### Prerequisites
 
-```bash
-docker >= 24.0
-docker-compose >= 2.20
-go >= 1.22
+```
+Docker >= 24.0
+Docker Compose >= 2.20
+Go 1.27 (for local development)
 ```
 
-### 1. Start infrastructure
+> **Note:** Falco with eBPF is only supported on Linux. On macOS with Docker Desktop, Falco runs inside the LinuxKit VM. Some eBPF capabilities may behave differently than on native Linux.
+
+### 1. Start Infrastructure
 
 ```bash
 cd infrastructure/docker
 docker-compose up -d postgres nats
 ```
 
-### 2. Apply all migrations
+Wait for PostgreSQL health check to pass:
+```bash
+docker-compose ps  # postgres should show "healthy"
+```
+
+### 2. Apply All Migrations
+
+Migrations must be applied in dependency order:
 
 ```bash
 PGURL="postgres://postgres:postgres@localhost:5433/zeraxis?sslmode=disable"
@@ -695,28 +689,16 @@ for engine in discovery supply-chain detection runtime correlation shield; do
 done
 ```
 
-### 3. Start all engines
+### 3. Start All Engines
 
 ```bash
-# Start full platform stack
 cd infrastructure/docker
 docker-compose up -d
 ```
 
-Or run individual engines locally for development:
+### 4. Register K8s ValidatingWebhook (K8s only)
 
-```bash
-# Example: Shield Engine
-cd engines/shield
-TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5433/zeraxis?sslmode=disable" \
-NATS_URL="nats://localhost:4222" \
-go run ./cmd/shield/...
-```
-
-### 4. Register K8s webhook (if using K8s)
-
-```bash
-kubectl apply -f - <<EOF
+```yaml
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingWebhookConfiguration
 metadata:
@@ -737,41 +719,43 @@ webhooks:
         path: /v1/k8s/validate
     failurePolicy: Fail
     timeoutSeconds: 2
-EOF
 ```
+
+> **Note:** TLS must be configured between the Kubernetes API server and the webhook service. This repository does not include certificate provisioning. Use cert-manager or equivalent.
 
 ---
 
 ## Running Tests
 
-> **Important:** Each engine's test suite drops and recreates the `public` schema. Run engines individually to avoid schema collisions.
+> **Important:** Each engine drops and recreates the `public` PostgreSQL schema in `setupTestDB`. Run packages individually, not with `go test ./...` across engines simultaneously.
 
 ```bash
 export TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5433/zeraxis?sslmode=disable"
 export NATS_URL="nats://localhost:4222"
 
-# Shield engine tests (sequential to avoid schema collision)
+# Tests that require no infrastructure
 cd engines/shield
+go test -race -count=1 ./internal/k8s/ -run TestWebhookHandler
 
-go test -race -v -count=1 ./internal/cache/...
-go test -race -v -count=1 ./internal/evaluator/...
-go test -race -v -count=1 ./internal/admission/...
-go test -race -v -count=1 ./internal/breakglass/...
-go test -race -v -count=1 ./internal/k8s/...
-go test -race -v -count=1 ./internal/multicluster/...
-go test -race -v -count=1 ./internal/integration/...
-
-# Correlation engine
+# Correlation (requires Postgres + NATS)
 cd engines/correlation
-go test -race -v -count=1 ./...
+go test -race -count=1 ./internal/risk/...  # no infra needed
+go test -race -count=1 ./internal/correlator/...
+go test -race -count=1 ./pkg/approvals/...
 
-# Executor engine
+# Executor (requires Postgres; Docker for integration test)
 cd engines/executor
-go test -race -v -count=1 ./...
+go test -race -count=1 ./internal/engine/...
 
-# Detection engine
-cd engines/detection
-go test -race -v -count=1 ./...
+# Shield packages (sequential — each drops public schema)
+cd engines/shield
+go test -race -count=1 ./internal/admission/...
+go test -race -count=1 ./internal/cache/...
+go test -race -count=1 ./internal/evaluator/...
+go test -race -count=1 ./internal/breakglass/...
+go test -race -count=1 ./internal/k8s/...
+go test -race -count=1 ./internal/multicluster/...  # requires NATS
+go test -race -count=1 ./internal/integration/...   # requires Postgres + NATS
 ```
 
 ---
@@ -783,13 +767,17 @@ go test -race -v -count=1 ./...
 | `DATABASE_URL` | — | All engines |
 | `TEST_DATABASE_URL` | — | All test suites |
 | `NATS_URL` | `nats://nats:4222` | Shield, Correlation, Runtime, Detection, Executor |
-| `SHIELD_HMAC_SECRET` | — | Break-Glass (must be consistent across all Shield replicas) |
+| `SHIELD_HMAC_SECRET` | — | Break-Glass service (must match across all Shield replicas) |
 | `CLUSTER_ID` | — | Multi-Cluster Coherency Manager |
 | `DISCOVERY_INTERVAL` | `30s` | Discovery Engine |
 | `SCAN_INTERVAL` | `1h` | Supply-Chain Engine |
 | `DISCOVERY_API_URL` | `http://discovery-engine:8090` | Supply-Chain, Runtime |
+| `SUPPLY_CHAIN_API_URL` | `http://supply-chain-engine:8091` | Runtime |
 | `FALCO_EVENTS_PATH` | `/var/run/falco/events.jsonl` | Runtime Engine |
 | `API_PORT` | varies | All HTTP engines |
+| `REGISTRY_URL` | `registry:5000` | Supply-Chain Engine |
+
+> **Security:** Never hardcode `SHIELD_HMAC_SECRET` or database credentials. Use a secrets manager (Vault, AWS Secrets Manager, K8s Secret).
 
 ---
 
@@ -797,9 +785,9 @@ go test -race -v -count=1 ./...
 
 | Port | Service | Notes |
 |------|---------|-------|
-| `5433` | PostgreSQL | Exposed for debugging (internal: 5432) |
-| `4222` | NATS | Client connections |
-| `8222` | NATS Monitor | Monitoring UI |
+| `5433` | PostgreSQL | Exposed for local debugging (internal: `5432`) |
+| `4222` | NATS client | For tests and local tooling |
+| `8222` | NATS monitor | Monitoring UI (debug only) |
 | `8080` | API Gateway | Demo services reverse proxy |
 | `8090` | Discovery Engine | Asset inventory API |
 | `8091` | Supply-Chain Engine | Vulnerability scan API |
@@ -813,84 +801,81 @@ go test -race -v -count=1 ./...
 
 ## Security Architecture
 
-### Identity Authority
-
-**OCI SHA256 digest is the only authoritative identity.** Image tags, names, and labels are metadata and are never used for security decisions. Any admission check, block record, or execution authorization references `sha256:<64hex>`.
-
-```
-❌  nginx:latest          ← not authoritative (tag can be reused)
-❌  nginx                 ← not authoritative (implicit latest)
-✅  sha256:abc123...      ← authoritative, content-addressed
-```
-
 ### Fail-Closed Everywhere
 
-| Component | Failure Mode | Outcome |
-|-----------|-------------|---------|
-| Docker AuthZ Plugin | DB unreachable | `BLOCK` |
-| Admission Handler | Timeout (50ms) | `BLOCK` |
-| K8s Webhook | Deadline exceeded (2s) | `BLOCK` (failurePolicy: Fail) |
-| OPA Evaluator | Policy load error | `BLOCK` |
-| Cache miss + DB error | DB unreachable | `BLOCK` |
+| Component | Failure Mode | Behaviour |
+|-----------|-------------|-----------|
+| Docker AuthZ Plugin | DB unreachable, evaluator error | Blocks container start |
+| Admission Handler | Timeout (50ms) or any error | Returns denied |
+| K8s Webhook | Deadline exceeded (2s) | `allowed: false` (failurePolicy: Fail) |
+| OPA Evaluator | Policy load error | Denied |
+| Executor | Identity mismatch, expired auth, closed incident | `FAILED` — no Docker mutation |
 
-### Zero-Trust Lineage
+### What is Authenticated
 
-Every security decision references its upstream cause:
+- **Executor target identity:** Re-derived from live Docker inspect at execution time
+- **Break-glass signatures:** HMAC-SHA256 validated before approval is counted
+- **NATS (reference config):** Not authenticated — NKey/TLS required for production
+- **HTTP API inbound:** Not authenticated at the application layer — relies on upstream proxy
 
-```
-CVE → Finding → Incident → Risk Score → Recommendation → Authorization → Execution
-                                                                         ↓
-                                                                    Audit Ledger (immutable)
-```
+### Audit Trail
 
-No action in the Executor can occur without a traceable, approved authorization chain. Each link is cryptographically referenced by UUID.
+Three tables are enforced append-only by PostgreSQL triggers:
 
-### Append-Only Audit Trails
-
-Three tables are enforced at the database level as append-only:
-
-1. `execution_audit_ledger` — every executor FSM transition
-2. `policy_audit_trail` — every Shield admission, override, canary stage, rollback
-3. `override_approvals` — every HMAC signature (partial exception: `revoked_at` can be set once, from NULL)
-
-Any attempt to `UPDATE` or `DELETE` rows raises a PostgreSQL exception and is logged by `pgaudit`.
+- `execution_state_transitions` — every executor FSM transition
+- `policy_audit_trail` — every Shield decision, override, canary stage
+- `override_approvals` — every HMAC signature (one permitted update: `revoked_at` before threshold)
 
 ---
 
-## Architecture Invariants
+## Known Limitations
 
-All 9 invariants verified end-to-end:
+Key limitations (full list in [docs/LIMITATIONS.md](docs/LIMITATIONS.md)):
 
-| # | Invariant | Enforcement Mechanism |
-|---|-----------|----------------------|
-| 1 | Fail-closed on any error | `context.WithTimeout` + `default deny` in OPA |
-| 2 | OCI digest is authoritative identity | Supply-chain mutation migration + executor re-check |
-| 3 | Immutable audit trail | PostgreSQL `BEFORE UPDATE OR DELETE` trigger |
-| 4 | Cache coherency < 500ms | NATS wildcard subscription + `nc.Flush()` |
-| 5 | Policy versioning enforced | `ACTIVE` constraint: exactly 1 row per cluster |
-| 6 | Break-glass requires M-of-N crypto approval | HMAC-SHA256, threshold check before execute |
-| 7 | 3-strikes lockout is concurrency-safe | `INSERT ... ON CONFLICT DO NOTHING` |
-| 8 | K8s fail-closed | `failurePolicy: Fail` + `timeoutSeconds: 2` |
-| 9 | Cross-cluster isolation via subject namespacing | `zeraxis.events.<cluster_id>.*` loopback filter |
+- **NATS Core is not durable** — events missed during subscriber downtime are lost
+- **DB→NATS is non-atomic** — a crash between commit and publish leaves NATS stale
+- **No exactly-once execution guarantee** — a crash mid-execution requires manual recovery
+- **Discovery, Supply-Chain, Runtime engines have no unit tests**
+- **K8s TLS not provisioned** in this repository — cert-manager or equivalent required
+- **No HTTP API authentication** at the application layer — upstream proxy required
+- **macOS/Docker Desktop scope** — Falco eBPF behaviour may differ on production Linux
+- **Human attestation ≠ Executor verification** — attestations are operator declarations, not system-verified postconditions
 
 ---
 
-## Project Timeline
+## Future Roadmap
 
-| Phase | Description | Commits |
-|-------|-------------|---------|
-| 1 | Local Lab (Docker + Postgres + NATS) | 3 |
-| 2 | Discovery Engine | 4 |
-| 3 | Supply-Chain Engine | 3 |
-| 4 | Event Backbone (NATS unified subjects) | 4 |
-| 5 | Runtime Engine + Falco | 5 |
-| 6 | Detection + Correlation + Risk | 8 |
-| 7 | Executor + Approvals + Ledger + Attestations | 14 |
-| 8 | Shield (Cache + OPA + Admission + Docker AuthZ) | 5 |
-| 9 | Break-Glass + K8s Webhook + Canary + Multi-Cluster | 4 |
-| **Total** | | **46** |
+Items not yet implemented (only listing what is consistent with the architecture):
+
+- [ ] NATS JetStream with transactional outbox — eliminates DB→NATS non-atomicity
+- [ ] Unit test coverage for Discovery, Supply-Chain, and Runtime engines
+- [ ] K8s TLS certificate provisioning guide (cert-manager)
+- [ ] HTTP API authentication layer (service mesh integration, or JWT middleware)
+- [ ] Live multi-cluster testing (current: in-process NATS only)
+- [ ] Broader execution actions (image update, pod restart, network policy injection)
+- [ ] Auto-abandonment timer for stuck `EXECUTING` authorizations
+- [ ] Production Linux / bare-metal Falco driver guide
+- [ ] Structured observability (metrics, traces) — currently log-based only
+- [ ] Policy test coverage gates before staging promotion
 
 ---
 
-*Built with Go · PostgreSQL · NATS · OPA · Falco · Kubernetes*  
-*139 tests · All passing · `-race` verified throughout*
+## Documentation
+
+| Document | Purpose |
+|----------|---------|
+| [README.md](README.md) | This document — architecture, setup, reference |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting, known security limitations, trust boundaries |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, test commands, coding standards |
+| [LICENSE](LICENSE) | Apache License 2.0 |
+| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Trust boundaries, attack surfaces, mitigations |
+| [docs/FAILURE_SEMANTICS.md](docs/FAILURE_SEMANTICS.md) | Failure mode behaviour for 17 scenarios |
+| [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Known limitations and gaps |
+
+---
+
+> **Services note:** The `services/` directory contains demo target microservices (`auth`, `product`, `payment`, `gateway`). These are intentionally simple applications that ZERAXIS monitors. The auth service returns a placeholder token — this is by design for the local lab demo, not a security concern within ZERAXIS itself.
+
+---
+
+*ZERAXIS — v0.1.0 pre-production | Apache 2.0 | Go 1.27*

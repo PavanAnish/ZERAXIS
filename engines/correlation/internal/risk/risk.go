@@ -137,11 +137,11 @@ func calculateBaseDynamicRisk(maxSev string, findingCount int, ac AttackChainSta
 
 func decayDynamicRisk(baseDynamic int, lastSeen time.Time, calcTime time.Time) int {
 	silence := calcTime.Sub(lastSeen).Hours()
-	
+
 	if silence < 0 {
 		silence = 0 // handle clock skew
 	}
-	
+
 	// Phase 6.3 Prompt strictly mandates: "Dynamic risk decays linearly to zero after 24 HOURS of silence."
 	if silence >= 24.0 {
 		return 0
@@ -149,7 +149,7 @@ func decayDynamicRisk(baseDynamic int, lastSeen time.Time, calcTime time.Time) i
 
 	decayFactor := 1.0 - (silence / 24.0)
 	val := float64(baseDynamic) * decayFactor
-	
+
 	res := int(math.Round(val))
 	if res < 0 {
 		return 0
@@ -192,11 +192,11 @@ func evaluateAttackChain(findings []models.FindingRef) AttackChainStatus {
 		// Map finding rule types or categories to attack chain stages.
 		// For deterministic tests and generic Phase 6, we rely on the RuleID or EventType heuristics.
 		// In actual Phase 5, rules dictate behavior. We infer from string matching for correlation abstraction.
-		
-		// Note: Phase 6.3 prompt requires explicit evidence. 
+
+		// Note: Phase 6.3 prompt requires explicit evidence.
 		// "EXECUTION: runtime execution evidence exists."
 		// "NETWORK_ACTIVITY: qualifying network activity exists."
-		
+
 		// If rule_id explicitly marks impact or severity is Critical with specific rules.
 		if f.RuleID == "impact_observed" || f.RuleID == "file_manipulation" || f.RuleID == "db_corruption" {
 			hasImpact = true
@@ -236,12 +236,12 @@ func evaluateAttackChain(findings []models.FindingRef) AttackChainStatus {
 
 func calculateConfidence(findings []models.FindingRef, ac AttackChainStatus) int {
 	// Baseline confidence is 100.
-	// Modify by evidence strength. For phase 6, finding severity acts as a proxy for evidence strength 
+	// Modify by evidence strength. For phase 6, finding severity acts as a proxy for evidence strength
 	// (CRITICAL/HIGH = STRONG, MEDIUM = MEDIUM, LOW = WEAK, INFO = UNKNOWN)
 	// unless explicitly defined by rule logic.
-	
+
 	confidence := 100.0
-	
+
 	maxStrength := "UNKNOWN"
 	for _, f := range findings {
 		s := "UNKNOWN"
@@ -252,7 +252,7 @@ func calculateConfidence(findings []models.FindingRef, ac AttackChainStatus) int
 		} else if f.Severity == "LOW" {
 			s = "WEAK"
 		}
-		
+
 		if s == "STRONG" {
 			maxStrength = "STRONG"
 		} else if s == "MEDIUM" && maxStrength != "STRONG" {

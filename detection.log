@@ -1,2 +1,0 @@
-2026/08/28 13:13:17 INFO Starting Detection Engine (Stage 2A + 2B + 2C)
-2026/08/28 13:13:17 ERROR Failed to ensure schema err="dial tcp [::1]:5432: connect: connection refused"
