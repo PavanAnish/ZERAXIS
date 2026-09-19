@@ -49,6 +49,32 @@ docker compose logs -f executor-engine
 # Look for: "DENY: current risk level is insufficient" or "Execution result recorded"
 ```
 
+
+### 6. Operational Guidance & Troubleshooting
+
+**Database State Inspection:**
+To see exactly how the state machine tracks incidents and executions, you can query the PostgreSQL database directly:
+```bash
+docker exec -it docker-postgres-1 psql -U postgres -d zeraxis
+```
+Helpful queries:
+- `SELECT * FROM incidents ORDER BY created_at DESC;`
+- `SELECT recommendation_id, status FROM incident_recommendations;`
+- `SELECT * FROM execution_state_transitions;` (This is the append-only audit ledger tracking mitigation progress).
+
+**Understanding the Execution Boundary (Risk Thresholds):**
+If you see `DENY: current risk level is insufficient for mutation` in the Executor logs, the system is working as designed. ZERAXIS prevents potentially destructive container mutations (like stopping a production container) unless the aggregate risk score justifies the action. For local simulation, touching a file triggers a `LOW` risk incident, which correctly halts at the execution gate even after human approval.
+
+**Authentication & The API Gateway:**
+In a production deployment, direct access to the correlation engine is blocked. All operator approvals MUST flow through the API Gateway (port 8080), which authenticates the user and safely injects an internal cryptographic secret (`X-Internal-Secret`) into the upstream request.
+
+**Resetting the Lab Environment:**
+To clear all NATS events, PostgreSQL databases, and incidents to start fresh:
+```bash
+docker compose down -v
+docker compose up --build -d
+```
+
 ---
 
 ## What ZERAXIS Does
