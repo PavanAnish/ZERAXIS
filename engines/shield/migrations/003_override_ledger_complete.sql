@@ -24,6 +24,22 @@ CREATE TABLE override_approvals (
     CONSTRAINT append_only CHECK (true)
 );
 
+-- Trigger function: raises an exception to enforce append-only semantics.
+-- This function is referenced by both override_approvals and policy_audit_trail triggers.
+-- Exception: override_approvals allows revoked_at to be set once (NULL → timestamp).
+CREATE OR REPLACE FUNCTION raise_immutable_error() RETURNS trigger AS $$
+BEGIN
+    -- Allow the single permitted lifecycle update on override_approvals only:
+    -- an approver may revoke their signature (revoked_at NULL → timestamp) before threshold.
+    IF TG_TABLE_NAME = 'override_approvals' THEN
+        IF OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL THEN
+            RETURN NEW;
+        END IF;
+    END IF;
+    RAISE EXCEPTION 'This table is append-only. Updates and deletes are prohibited. Table: %', TG_TABLE_NAME;
+END;
+$$ LANGUAGE plpgsql;
+
 CREATE TRIGGER prevent_override_approvals_modification
 BEFORE UPDATE OR DELETE ON override_approvals
 FOR EACH ROW EXECUTE FUNCTION raise_immutable_error();
