@@ -6,7 +6,7 @@ Thank you for your interest in contributing. ZERAXIS is a security engineering p
 
 ## Development Environment
  
-### Prerequisites
+### Prerequisites.  
 
 | Requirement | Version | Notes |
 |-------------|---------|-------|
