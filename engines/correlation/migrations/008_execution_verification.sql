@@ -4,10 +4,14 @@
 -- Phase 7.3 execution paths MUST NOT produce EXECUTED + NULL.
 
 ALTER TABLE execution_results
+DROP CONSTRAINT IF EXISTS chk_verification_status;
+ALTER TABLE execution_results
 ADD COLUMN IF NOT EXISTS verification_status TEXT,
 ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;
 
 -- Enforce that verification_status is NULL or a valid terminal verdict.
+ALTER TABLE execution_results
+DROP CONSTRAINT IF EXISTS chk_verification_status;
 ALTER TABLE execution_results
 ADD CONSTRAINT chk_verification_status
 CHECK (

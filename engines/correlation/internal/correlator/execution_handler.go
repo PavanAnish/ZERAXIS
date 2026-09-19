@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/pavanvanish/zeraxis/engines/correlation/internal/models"
 	"github.com/pavanvanish/zeraxis/engines/correlation/internal/recommender"
 	pkgevents "github.com/pavanvanish/zeraxis/pkg/events"
@@ -32,7 +33,11 @@ func (c *Correlator) HandleExecutionAudit(ctx context.Context, data []byte) {
 			var parsed string
 			_, err := fmt.Sscanf(details, "Execution %s", &parsed)
 			if err == nil && parsed != "" {
-				execID = parsed
+				if _, err := uuid.Parse(parsed); err == nil {
+					execID = parsed
+				} else {
+					slog.Warn("HandleExecutionAudit: rejected malformed UUID from adversarial payload", "parsed", parsed)
+				}
 			}
 		}
 	}

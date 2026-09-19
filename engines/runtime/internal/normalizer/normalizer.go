@@ -29,46 +29,69 @@ func NewNormalizer(resolver *resolver.Resolver) *Normalizer {
 	return &Normalizer{resolver: resolver}
 }
 
-// Normalize transforms a raw Falco event into a unified ZERAXIS event.
-// Returns nil if the event should be filtered (host events, unresolvable, etc).
+// Normalize transforms a raw Falco event into a unified ZERAXIS event, applying retry resolution.
 func (n *Normalizer) Normalize(ctx context.Context, raw *collector.RawFalcoEvent) *events.Event {
-	// Map rule to event type
+	return n.normalizeInternal(ctx, raw, false)
+}
+
+// NormalizeBypassed transforms a raw Falco event skipping retries.
+func (n *Normalizer) NormalizeBypassed(ctx context.Context, raw *collector.RawFalcoEvent) *events.Event {
+	return n.normalizeInternal(ctx, raw, true)
+}
+
+func (n *Normalizer) normalizeInternal(ctx context.Context, raw *collector.RawFalcoEvent, bypassRetries bool) *events.Event {
 	eventType, ok := ruleToEventType[raw.Rule]
 	if !ok {
 		return nil // Not a ZERAXIS rule
 	}
 
-	// Extract container ID
 	containerID := raw.GetStringField("container.id")
 	if containerID == "" || containerID == "host" {
 		return nil // Host-level event, skip
 	}
 
-	// Resolve container identity
-	identity, err := n.resolver.Resolve(ctx, containerID)
-	if err != nil {
-		slog.Warn("Unresolved runtime event",
-			"container_id", containerID,
-			"rule", raw.Rule,
-			"error", err,
-		)
-		return nil // Do not publish falsely attributed events
+	assetID := "UNRESOLVED"
+	imageDigest := "UNRESOLVED"
+
+	if bypassRetries {
+		// Just do a quick one-shot resolve without retries. 
+		// If it fails, it remains UNRESOLVED explicitly.
+		// Wait, the resolver.Resolve method has retries hardcoded. 
+		// We'll add ResolveFast to resolver, or we just leave it UNRESOLVED if bypassed.
+		// Bypassed means the queue is completely full, we just emit it as UNRESOLVED.
+		// Let's at least check the cache first.
+		if ident, ok := n.resolver.CheckCache(containerID); ok {
+			assetID = ident.AssetID
+			imageDigest = ident.ImageDigest
+		} else {
+			slog.Warn("Event bypassed resolution queue, emitting explicitly as UNRESOLVED", "container_id", containerID)
+		}
+	} else {
+		identity, err := n.resolver.Resolve(ctx, containerID)
+		if err != nil {
+			slog.Warn("Unresolved runtime event after retries",
+				"container_id", containerID,
+				"rule", raw.Rule,
+				"error", err,
+			)
+			// Explicitly mark as UNRESOLVED instead of dropping
+		} else {
+			assetID = identity.AssetID
+			imageDigest = identity.ImageDigest
+		}
 	}
 
-	// Parse timestamp
 	timestamp, err := time.Parse(time.RFC3339Nano, raw.Time)
 	if err != nil {
 		timestamp = time.Now()
 	}
 
-	// Build event
 	evt := events.NewEvent(eventType, events.SourceRuntime, timestamp)
-	evt.AssetID = identity.AssetID
-	evt.ImageDigest = identity.ImageDigest
+	if assetID != "UNRESOLVED" { evt.AssetID = assetID }
+	if imageDigest != "UNRESOLVED" { evt.ImageDigest = imageDigest }
 	evt.Severity = events.SeverityInfo
 	evt.Subject = events.GenerateSubject(events.SourceRuntime, eventType)
 
-	// Build domain-specific metadata
 	var metadata map[string]interface{}
 	switch eventType {
 	case events.EventTypeProcessExecution:
@@ -79,6 +102,9 @@ func (n *Normalizer) Normalize(ctx context.Context, raw *collector.RawFalcoEvent
 		metadata = n.buildFileMetadata(raw)
 	}
 	metadata["container_id"] = containerID
+	if assetID == "UNRESOLVED" {
+		metadata["resolution_status"] = "UNRESOLVED"
+	}
 
 	metaBytes, _ := json.Marshal(metadata)
 	evt.Metadata = metaBytes
@@ -109,7 +135,6 @@ func (n *Normalizer) buildNetworkMetadata(raw *collector.RawFalcoEvent) map[stri
 		"fd_name":  fd,
 	}
 
-	// Parse fd.name format: "src_ip:src_port->dst_ip:dst_port"
 	if parts := strings.Split(fd, "->"); len(parts) == 2 {
 		srcParts := splitHostPort(parts[0])
 		dstParts := splitHostPort(parts[1])

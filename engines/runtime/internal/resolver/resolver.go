@@ -147,3 +147,14 @@ func (r *Resolver) EvictExpired() {
 		}
 	}
 }
+
+// CheckCache provides a non-blocking fast path for resolving identities from cache.
+func (r *Resolver) CheckCache(containerID string) (*ResolvedIdentity, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	entry, ok := r.cache[containerID]
+	if ok && time.Since(entry.ResolvedAt) < r.cacheTTL {
+		return entry, true
+	}
+	return nil, false
+}

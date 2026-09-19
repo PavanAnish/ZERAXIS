@@ -75,7 +75,9 @@ func (t *Tailer) tailFile(ctx context.Context) error {
 
 	slog.Info("Tailing Falco events file", "path", t.path)
 
+	var partialBuffer []byte
 	reader := bufio.NewReader(f)
+	
 	for {
 		select {
 		case <-ctx.Done():
@@ -84,6 +86,10 @@ func (t *Tailer) tailFile(ctx context.Context) error {
 		}
 
 		line, err := reader.ReadBytes('\n')
+		if len(line) > 0 {
+			partialBuffer = append(partialBuffer, line...)
+		}
+
 		if err != nil {
 			if err == io.EOF {
 				// Check for file truncation (rotation)
@@ -103,12 +109,16 @@ func (t *Tailer) tailFile(ctx context.Context) error {
 			return err
 		}
 
-		if len(line) <= 1 {
+		// We have a complete line
+		completeLine := partialBuffer
+		partialBuffer = nil // reset for next line
+
+		if len(completeLine) <= 1 {
 			continue
 		}
 
 		var evt RawFalcoEvent
-		if err := json.Unmarshal(line, &evt); err != nil {
+		if err := json.Unmarshal(completeLine, &evt); err != nil {
 			slog.Warn("Failed to parse Falco JSON", "error", err)
 			continue
 		}

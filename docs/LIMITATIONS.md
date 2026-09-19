@@ -191,3 +191,9 @@ The Supply-Chain Engine depends on Trivy for vulnerability scanning. ZERAXIS doe
 | No HTTP API authentication | High (for production) | Yes — service mesh / proxy |
 | Detection rules are heuristic | Low (by design) | Ongoing rule development |
 | Trivy not bundled/pinned | Medium | Yes — dependency management |
+
+## 3. Ephemeral Container Identity Resolution
+
+Runtime events for containers that disappear before Discovery observes them may have no resolvable AssetID.
+
+The Discovery Engine uses a polling interval (currently 30 seconds) to snapshot container inventory. If an ephemeral container starts, triggers a Falco rule, and exits within that 30-second window before being observed by Discovery, the Runtime Engine will not be able to resolve its 12-character container ID to a valid `AssetID`. These events are explicitly processed as `UNRESOLVED` to prevent the fabrication of identities or incorrect attribution.
