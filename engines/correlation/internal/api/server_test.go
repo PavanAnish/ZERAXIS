@@ -13,6 +13,62 @@ import (
 	"github.com/pavanvanish/zeraxis/engines/correlation/pkg/approvals"
 )
 
+func setupTestDB(db *sql.DB) error {
+	_, err := db.Exec(`
+		DROP SCHEMA public CASCADE;
+		CREATE SCHEMA public;
+		
+		CREATE TABLE incidents (
+			incident_id UUID PRIMARY KEY,
+			fingerprint TEXT NOT NULL,
+			status TEXT NOT NULL,
+			risk_level TEXT NOT NULL,
+			first_seen TIMESTAMPTZ NOT NULL,
+			last_seen TIMESTAMPTZ NOT NULL,
+			created_at TIMESTAMPTZ DEFAULT NOW(),
+			updated_at TIMESTAMPTZ DEFAULT NOW()
+		);
+		
+		CREATE TABLE incident_recommendations (
+			recommendation_id UUID PRIMARY KEY,
+			incident_id UUID NOT NULL REFERENCES incidents(incident_id),
+			fingerprint TEXT NOT NULL,
+			action TEXT NOT NULL,
+			model_version TEXT NOT NULL,
+			status TEXT NOT NULL,
+			priority TEXT NOT NULL,
+			reason TEXT NOT NULL,
+			evidence JSONB NOT NULL,
+			created_at TIMESTAMPTZ DEFAULT NOW(),
+			updated_at TIMESTAMPTZ DEFAULT NOW()
+		);
+		
+		CREATE TABLE execution_authorizations (
+			execution_id UUID PRIMARY KEY,
+			recommendation_id UUID NOT NULL REFERENCES incident_recommendations(recommendation_id) ON DELETE CASCADE,
+			approver_id TEXT NOT NULL,
+			status TEXT NOT NULL,
+			approved_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
+		
+		CREATE TABLE execution_state_transitions (
+			transition_id UUID PRIMARY KEY,
+			execution_id UUID NOT NULL REFERENCES execution_authorizations(execution_id) ON DELETE CASCADE,
+			from_status TEXT,
+			to_status TEXT NOT NULL,
+			actor_type TEXT NOT NULL,
+			actor_id TEXT NOT NULL,
+			timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			reason TEXT,
+			correlation_id TEXT,
+			trace_id TEXT
+		);
+	`)
+	return err
+}
+
 func getDB(t *testing.T) *sql.DB {
 	dbURL := os.Getenv("TEST_DATABASE_URL")
 	if dbURL == "" {
@@ -25,6 +81,11 @@ func getDB(t *testing.T) *sql.DB {
 	if err := db.Ping(); err != nil {
 		t.Skipf("DB not available: %v", err)
 	}
+	
+	if err := setupTestDB(db); err != nil {
+		t.Fatalf("Failed to setup test DB: %v", err)
+	}
+	
 	return db
 }
 
