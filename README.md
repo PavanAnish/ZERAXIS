@@ -4,9 +4,50 @@
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Go](https://img.shields.io/badge/go-1.27-00ADD8)](/)
-[![Status](https://img.shields.io/badge/status-v0.1.0%20pre--production-orange)](/)
+[![Status](https://img.shields.io/badge/status-v0.1.1--alpha-orange)](/)
 
-> **Project Status:** v0.1.0 — Engineering / security research prototype. Not a commercially supported product. Review [SECURITY.md](SECURITY.md) and [docs/LIMITATIONS.md](docs/LIMITATIONS.md) before deploying in any environment.
+> **Project Status:** v0.1.1-alpha — Engineering / security research prototype. Not a commercially supported product. Review [SECURITY.md](SECURITY.md) and [docs/LIMITATIONS.md](docs/LIMITATIONS.md) before deploying in any environment.
+
+---
+
+## Operator Quickstart Guide
+
+This guide walks you through operating ZERAXIS locally to observe the full closed-loop defense lifecycle.
+
+### 1. Start the Environment
+Boot the complete platform (PostgreSQL, NATS, Falco, API Gateway, and all Engines):
+```bash
+cd infrastructure/docker
+docker compose up --build -d
+```
+*Note: The `db-migrate` service runs automatically to initialize the database schema before application engines boot.*
+
+### 2. Simulate a Threat
+Trigger suspicious activity inside one of the monitored containers. For example, touch a sensitive file in the Postgres container (which Falco monitors):
+```bash
+docker exec docker-postgres-1 touch /tmp/e2e-regression-test
+```
+
+### 3. Observe the Incident
+Check the Correlation Engine logs. You will see ZERAXIS correlate the Falco runtime finding into a new incident, calculate risk, and propose a mitigation recommendation:
+```bash
+docker compose logs -f correlation-engine
+# Look for: "New incident created" and "recommendation_id"
+```
+
+### 4. Approve the Mitigation
+ZERAXIS requires human authorization before mutating infrastructure. Copy the `recommendation_id` from the correlation logs, and approve it via the API Gateway using the break-glass administrative credentials:
+```bash
+curl -s -X POST http://localhost:8080/api/v1/recommendations/<RECOMMENDATION_ID>/approve -u admin:admin
+```
+*A successful approval returns an HTTP 200 OK with a generated `execution_id`.*
+
+### 5. Verify Execution
+The Executor Engine validates the risk level, the image digest, and the container identity before carrying out the action. Verify the result in the Executor logs:
+```bash
+docker compose logs -f executor-engine
+# Look for: "DENY: current risk level is insufficient" or "Execution result recorded"
+```
 
 ---
 
