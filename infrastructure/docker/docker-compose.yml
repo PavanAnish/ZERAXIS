@@ -23,7 +23,7 @@ services:
     - zeraxis-lab
   gateway:
     environment:
-    - API_INTERNAL_SECRET=${API_INTERNAL_SECRET:-secret123}
+    - API_INTERNAL_SECRET=${API_INTERNAL_SECRET}
     build:
       context: ../../services/gateway
     image: 127.0.0.1:5001/zeraxis/gateway:latest
@@ -48,7 +48,7 @@ services:
     networks:
     - zeraxis-lab
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,7 +59,7 @@ services:
     networks:
     - zeraxis-lab
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,7 +67,7 @@ services:
     image: postgres:16-alpine
     environment:
     - POSTGRES_USER=postgres
-    - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     - POSTGRES_DB=zeraxis
     volumes:
     - postgres_data:/var/lib/postgresql/data
@@ -92,7 +92,7 @@ services:
     networks:
     - zeraxis-lab
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     - DISCOVERY_INTERVAL=30s
     - API_PORT=8090
     volumes:
@@ -112,7 +112,7 @@ services:
     networks:
     - zeraxis-lab
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     - API_PORT=8091
     - DISCOVERY_API_URL=http://discovery-engine:8090
     - REGISTRY_URL=registry:5000
@@ -154,7 +154,7 @@ services:
     networks:
     - zeraxis-lab
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     - NATS_URL=nats://nats:4222
     - DISCOVERY_API_URL=http://discovery-engine:8090
     - SUPPLY_CHAIN_API_URL=http://supply-chain-engine:8091
@@ -181,7 +181,7 @@ services:
     networks:
     - zeraxis-lab
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     - NATS_URL=nats://nats:4222
     - API_PORT=8093
     depends_on:
@@ -199,11 +199,11 @@ services:
     networks:
     - zeraxis-lab
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     - NATS_URL=nats://nats:4222
     - MIGRATIONS_DIR=/migrations
     - API_PORT=8094
-    - API_INTERNAL_SECRET=${API_INTERNAL_SECRET:-secret123}
+    - API_INTERNAL_SECRET=${API_INTERNAL_SECRET}
     depends_on:
       postgres:
         condition: service_healthy
@@ -219,7 +219,7 @@ services:
     networks:
     - zeraxis-lab
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     - NATS_URL=nats://nats:4222
     volumes:
     - /var/run/docker.sock:/var/run/docker.sock
@@ -241,7 +241,7 @@ services:
     - 8094:8094
     - 8095:8095
     environment:
-    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     - NATS_URL=nats://nats:4222
     depends_on:
       postgres:
@@ -257,7 +257,7 @@ services:
     ports:
     - 8096:8096
     environment:
-    - TEST_DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/zeraxis?sslmode=disable
+    - TEST_DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/zeraxis?sslmode=disable
     - NATS_URL=nats://nats:4222
     depends_on:
       postgres:
@@ -274,7 +274,7 @@ services:
     volumes:
     - ../../engines:/engines:ro
     environment:
-    - PGPASSWORD=${POSTGRES_PASSWORD:-postgres}
+    - PGPASSWORD=${POSTGRES_PASSWORD}
     command: "/bin/sh -c \"\nfor dir in discovery supply-chain runtime detection correlation\
       \ shield; do\n  if [ -d \\\"/engines/$dir/migrations\\\" ]; then\n    for f\
       \ in /engines/$dir/migrations/*.sql; do\n      echo \\\"Running $f\\\";\n  \

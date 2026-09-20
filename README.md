@@ -14,7 +14,14 @@
 
 This guide walks you through operating ZERAXIS locally to observe the full closed-loop defense lifecycle.
 
-### 1. Start the Environment
+### 1. Configure the Environment
+ZERAXIS requires secrets to be explicitly provided. Copy the template and edit it:
+```bash
+cp .env.example .env
+# Edit .env and set secure values for POSTGRES_PASSWORD and API_INTERNAL_SECRET
+```
+
+### 2. Start the Environment
 Boot the complete platform (PostgreSQL, NATS, Falco, API Gateway, and all Engines):
 ```bash
 cd infrastructure/docker
@@ -22,27 +29,27 @@ docker compose up --build -d
 ```
 *Note: The `db-migrate` service runs automatically to initialize the database schema before application engines boot.*
 
-### 2. Simulate a Threat
+### 3. Simulate a Threat
 Trigger suspicious activity inside one of the monitored containers. For example, touch a sensitive file in the Postgres container (which Falco monitors):
 ```bash
 docker exec docker-postgres-1 touch /tmp/e2e-regression-test
 ```
 
-### 3. Observe the Incident
+### 4. Observe the Incident
 Check the Correlation Engine logs. You will see ZERAXIS correlate the Falco runtime finding into a new incident, calculate risk, and propose a mitigation recommendation:
 ```bash
 docker compose logs -f correlation-engine
 # Look for: "New incident created" and "recommendation_id"
 ```
 
-### 4. Approve the Mitigation
+### 5. Approve the Mitigation
 ZERAXIS requires human authorization before mutating infrastructure. Copy the `recommendation_id` from the correlation logs, and approve it via the API Gateway using the break-glass administrative credentials:
 ```bash
 curl -s -X POST http://localhost:8080/api/v1/recommendations/<RECOMMENDATION_ID>/approve -u admin:admin
 ```
 *A successful approval returns an HTTP 200 OK with a generated `execution_id`.*
 
-### 5. Verify Execution
+### 6. Verify Execution
 The Executor Engine validates the risk level, the image digest, and the container identity before carrying out the action. Verify the result in the Executor logs:
 ```bash
 docker compose logs -f executor-engine
@@ -50,7 +57,7 @@ docker compose logs -f executor-engine
 ```
 
 
-### 6. Operational Guidance & Troubleshooting
+### 7. Operational Guidance & Troubleshooting
 
 **Database State Inspection:**
 To see exactly how the state machine tracks incidents and executions, you can query the PostgreSQL database directly:
