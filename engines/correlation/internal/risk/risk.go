@@ -38,6 +38,11 @@ func CalculateRisk(
 
 	// 3. Combined Risk
 	combinedRisk := int(math.Round(math.Min(100.0, float64(staticRisk)*0.4+float64(dynamicRisk)*0.6)))
+	
+	// Override: If dynamic runtime risk alone is CRITICAL (>=90) or HIGH, it overrides the static risk cap.
+	if dynamicRisk >= 90 && combinedRisk < dynamicRisk {
+		combinedRisk = dynamicRisk
+	}
 
 	// 4. Risk Level
 	riskLevel := determineRiskLevel(combinedRisk)
@@ -198,13 +203,13 @@ func evaluateAttackChain(findings []models.FindingRef) AttackChainStatus {
 		// "NETWORK_ACTIVITY: qualifying network activity exists."
 
 		// If rule_id explicitly marks impact or severity is Critical with specific rules.
-		if f.RuleID == "impact_observed" || f.RuleID == "file_manipulation" || f.RuleID == "db_corruption" {
+		if f.RuleID == "impact_observed" || f.RuleID == "file_manipulation" || f.RuleID == "db_corruption" || f.RuleID == "rule-sensitive-file-write" {
 			hasImpact = true
 			ac.Evidence["IMPACT"] = f.FindingID
 		} else if f.RuleID == "network_connection" || f.RuleID == "unauthorized_egress" || f.RuleID == "suspicious_network" {
 			hasNetwork = true
 			ac.Evidence["NETWORK_ACTIVITY"] = f.FindingID
-		} else if f.RuleID == "process_execution" || f.RuleID == "shell_spawned" || f.RuleID == "malicious_binary" {
+		} else if f.RuleID == "process_execution" || f.RuleID == "shell_spawned" || f.RuleID == "malicious_binary" || f.RuleID == "rule-unexpected-shell" {
 			hasExecution = true
 			ac.Evidence["EXECUTION"] = f.FindingID
 		} else if f.RuleID == "vulnerability_found" || f.RuleID == "policy_block" {

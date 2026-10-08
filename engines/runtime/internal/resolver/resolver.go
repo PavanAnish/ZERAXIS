@@ -121,13 +121,13 @@ func (r *Resolver) resolveOnce(ctx context.Context, containerID string) (*Resolv
 
 	// Fetch immutable image digest from supply chain
 	digest, err := r.client.FetchImageDigest(ctx, matched.AssetID)
-	if err != nil {
-		slog.Debug("Image digest not available from supply chain",
+	if err != nil || digest == "" {
+		slog.Debug("Image digest not available from supply chain, falling back to discovery image ID",
 			"asset_id", matched.AssetID,
 			"error", err,
 		)
-		// Asset found but no supply chain data yet — use asset_id with empty digest
-		digest = ""
+		// Fallback to the Docker ImageID from discovery if supply chain is unavailable
+		digest = matched.ImageID
 	}
 
 	return &ResolvedIdentity{

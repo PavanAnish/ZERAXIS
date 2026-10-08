@@ -1,4 +1,4 @@
 services:
   executor-engine:
     environment:
-      - AUTHORIZED_QUARANTINE_NETWORK=zeraxis-lab
+      - AUTHORIZED_QUARANTINE_NETWORK=docker_zeraxis-lab

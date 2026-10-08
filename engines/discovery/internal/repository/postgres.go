@@ -208,13 +208,24 @@ func (p *Postgres) GetAllAssets(ctx context.Context) ([]models.Asset, error) {
 		var a models.Asset
 		var labelsJSON []byte
 		var createdAt, startedAt sql.NullTime
+		var containerID, image, imageID sql.NullString
 
-		err := rows.Scan(&a.AssetID, &a.AssetType, &a.Name, &a.ContainerID,
-			&a.Image, &a.ImageID, &a.Status,
+		err := rows.Scan(&a.AssetID, &a.AssetType, &a.Name, &containerID,
+			&image, &imageID, &a.Status,
 			&createdAt, &startedAt, &labelsJSON,
 			&a.DiscoveredAt, &a.LastSeen)
 		if err != nil {
 			return nil, err
+		}
+
+		if containerID.Valid {
+			a.ContainerID = containerID.String
+		}
+		if image.Valid {
+			a.Image = image.String
+		}
+		if imageID.Valid {
+			a.ImageID = imageID.String
 		}
 
 		if createdAt.Valid {
@@ -231,12 +242,17 @@ func (p *Postgres) GetAllAssets(ctx context.Context) ([]models.Asset, error) {
 			a.Labels = make(map[string]string)
 		}
 
-		// Load ports
-		a.Ports, _ = p.getAssetPorts(ctx, a.AssetID)
-		// Load networks
-		a.Networks, _ = p.getAssetNetworks(ctx, a.AssetID)
-
 		assets = append(assets, a)
+	}
+	
+	// Close rows to free the connection before making new queries
+	rows.Close()
+
+	for i := range assets {
+		// Load ports
+		assets[i].Ports, _ = p.getAssetPorts(ctx, assets[i].AssetID)
+		// Load networks
+		assets[i].Networks, _ = p.getAssetNetworks(ctx, assets[i].AssetID)
 	}
 
 	return assets, rows.Err()
@@ -247,14 +263,15 @@ func (p *Postgres) GetAssetByID(ctx context.Context, assetID string) (*models.As
 	var a models.Asset
 	var labelsJSON []byte
 	var createdAt, startedAt sql.NullTime
+	var containerID, image, imageID sql.NullString
 
 	err := p.db.QueryRowContext(ctx, `
 		SELECT asset_id, asset_type, name, container_id, image, image_id, status,
 		       created_at, started_at, labels, discovered_at, last_seen
 		FROM discovery_assets
 		WHERE asset_id = $1
-	`, assetID).Scan(&a.AssetID, &a.AssetType, &a.Name, &a.ContainerID,
-		&a.Image, &a.ImageID, &a.Status,
+	`, assetID).Scan(&a.AssetID, &a.AssetType, &a.Name, &containerID,
+		&image, &imageID, &a.Status,
 		&createdAt, &startedAt, &labelsJSON,
 		&a.DiscoveredAt, &a.LastSeen)
 
@@ -263,6 +280,16 @@ func (p *Postgres) GetAssetByID(ctx context.Context, assetID string) (*models.As
 	}
 	if err != nil {
 		return nil, err
+	}
+
+	if containerID.Valid {
+		a.ContainerID = containerID.String
+	}
+	if image.Valid {
+		a.Image = image.String
+	}
+	if imageID.Valid {
+		a.ImageID = imageID.String
 	}
 
 	if createdAt.Valid {

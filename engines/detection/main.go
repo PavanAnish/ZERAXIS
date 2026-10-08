@@ -61,7 +61,7 @@ func main() {
 			GroupByFields: []string{"asset_id", "container_id", "image_digest"},
 		},
 		{
-			RuleID: "rule-sensitive-file-write", RuleVersion: 1, Name: "SENSITIVE_FILE_WRITE", Severity: "HIGH", Confidence: "HIGH", Enabled: true,
+			RuleID: "rule-sensitive-file-write", RuleVersion: 1, Name: "SENSITIVE_FILE_WRITE", Severity: "CRITICAL", Confidence: "HIGH", Enabled: true,
 			RequiredEventTypes: []string{"FILE_ACTIVITY"},
 			Conditions: `has(event.metadata.operation) && event.metadata.operation == "WRITE" && has(event.metadata.path) && (event.metadata.path.startsWith("/etc/") || event.metadata.path.startsWith("/var/run/"))`,
 			GroupByFields: []string{"asset_id", "container_id", "image_digest"},
@@ -276,6 +276,16 @@ func processMatches(matches []models.Rule, evts []events.Event, repo *repository
 			repo.UpsertFinding(context.Background(), f, e.EventID)
 		}
 
+		// Extract container_id from the last event's metadata so the correlator
+		// can propagate it to the incident and recommendation target fields.
+		var containerID string
+		var metaMap map[string]interface{}
+		if err := json.Unmarshal(lastEvt.Metadata, &metaMap); err == nil {
+			if c, ok := metaMap["container_id"].(string); ok {
+				containerID = c
+			}
+		}
+
 		fe := models.FindingEvent{
 			FindingID:         fid,
 			Status:            "OPEN",
@@ -283,6 +293,7 @@ func processMatches(matches []models.Rule, evts []events.Event, repo *repository
 			Severity:          r.Severity,
 			AssetID:           lastEvt.AssetID,
 			ImageDigest:       lastEvt.ImageDigest,
+			ContainerID:       containerID,
 			TriggeringEventID: lastEvt.EventID,
 		}
 		if !isNew {

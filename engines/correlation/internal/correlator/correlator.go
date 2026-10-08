@@ -423,6 +423,7 @@ func (c *Correlator) createNewIncident(ctx context.Context, ref *models.FindingR
 		Fingerprint: fp,
 		Status:      models.StatusOpen,
 		AssetID:     ref.AssetID,
+		ContainerID: ref.ContainerID,
 		ImageDigest: ref.ImageDigest,
 		Severity:    ref.Severity,
 		FindingCount: 1,

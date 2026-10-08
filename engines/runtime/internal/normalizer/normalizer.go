@@ -46,7 +46,7 @@ func (n *Normalizer) normalizeInternal(ctx context.Context, raw *collector.RawFa
 	}
 
 	containerID := raw.GetStringField("container.id")
-	if containerID == "" || containerID == "host" {
+	if containerID == "" || containerID == "host" || strings.HasPrefix(containerID, "buildkit") {
 		return nil // Host-level event, skip
 	}
 

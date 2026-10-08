@@ -39,7 +39,7 @@ func NewEngine(tailer *collector.Tailer, norm *normalizer.Normalizer, repo *repo
 		repo:            repo,
 		publisher:       pub,
 		resolver:        res,
-		resolutionQueue: make(chan collector.RawFalcoEvent, 1000), // bounded queue
+		resolutionQueue: make(chan collector.RawFalcoEvent, 100000), // bounded queue
 	}
 }
 
@@ -75,7 +75,7 @@ func (e *Engine) Run(ctx context.Context) {
 	}()
 
 	// Start bounded worker pool
-	const numWorkers = 10
+	const numWorkers = 100
 	e.wg.Add(numWorkers)
 	for i := 0; i < numWorkers; i++ {
 		go e.worker(ctx)

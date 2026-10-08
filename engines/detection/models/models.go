@@ -62,5 +62,6 @@ type FindingEvent struct {
 	Severity          string `json:"severity"`
 	AssetID           string `json:"asset_id,omitempty"`
 	ImageDigest       string `json:"image_digest,omitempty"`
+	ContainerID       string `json:"container_id,omitempty"`
 	TriggeringEventID string `json:"triggering_event_id"`
 }

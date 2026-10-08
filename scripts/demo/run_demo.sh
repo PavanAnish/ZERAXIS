@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 echo "╔════════════════════════════════════════════════════╗"
 echo "║              ZERAXIS SECURITY OPS                  ║"
 echo "╠════════════════════════════════════════════════════╣"
-echo "║ DEMO TARGET : payment-service-demo                 ║"
+echo "║ DEMO TARGET : payment-demo-v17                 ║"
 echo "║ STATUS      : MONITORING                           ║"
 echo "╚════════════════════════════════════════════════════╝"
 echo ""
@@ -32,38 +32,42 @@ export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-postgres}"
 export API_INTERNAL_SECRET="${API_INTERNAL_SECRET:-secret123}"
 docker compose -f infrastructure/docker/docker-compose.yml -f scripts/demo/docker-compose.demo.yml up -d executor-engine >/dev/null 2>&1
 
-docker rm -f payment-service-demo >/dev/null 2>&1 || true
-docker run -d --name payment-service-demo --network "$NETWORK" alpine:latest sleep 3600 >/dev/null 2>&1
+docker rm -f payment-demo-v17 >/dev/null 2>&1 || true
+docker run -d --name payment-demo-v17 --network "$NETWORK" alpine:latest sleep 3600 >/dev/null 2>&1
 
 echo -e "\033[36m[01] Waiting for suspicious behavior...\033[0m"
 
 sleep 32
 
 for i in {1..5}; do
-    docker exec payment-service-demo sh -c "echo 'hack$i' > /etc/hack$i.txt" >/dev/null 2>&1
+    docker exec payment-demo-v17 sh -c "echo 'hack$i' > /etc/hack$i.txt" >/dev/null 2>&1
     sleep 1
 done
 
 while true; do
-    FINDING_JSON=$(docker exec "$PG_CONTAINER" psql -U postgres -d zeraxis -tAc "
-        SELECT json_build_object('rule_id', rule_id, 'asset_id', asset_id, 'finding_id', finding_id)
-        FROM findings 
-        WHERE status = 'OPEN' AND container_id LIKE '$(docker inspect --format='{{.Id}}' payment-service-demo | cut -c 1-12)%' 
-        ORDER BY created_at DESC LIMIT 1;
-    " 2>/dev/null)
+    CONTAINER_12=$(docker inspect --format='{{.Id}}' payment-demo-v17 | cut -c 1-12 2>/dev/null || echo "")
+    ASSET_ID=$(docker exec "$PG_CONTAINER" psql -U postgres -d zeraxis -tAc "SELECT asset_id FROM discovery_assets WHERE container_id = '$CONTAINER_12' LIMIT 1" 2>/dev/null || echo "")
     
-    if [ -n "$FINDING_JSON" ] && [ "$FINDING_JSON" != "null" ]; then
-        RULE_ID=$(echo "$FINDING_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin).get('rule_id', ''))")
-        FINDING_ID=$(echo "$FINDING_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin).get('finding_id', ''))")
-        ASSET_ID=$(echo "$FINDING_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin).get('asset_id', ''))")
-        break
+    if [ -n "$ASSET_ID" ]; then
+        FINDING_JSON=$(docker exec "$PG_CONTAINER" psql -U postgres -d zeraxis -tAc "
+            SELECT json_build_object('rule_id', rule_id, 'asset_id', asset_id, 'finding_id', finding_id)
+            FROM findings 
+            WHERE status IN ('OPEN', 'UPDATED') AND asset_id = '$ASSET_ID'
+            ORDER BY updated_at DESC LIMIT 1;
+        " 2>/dev/null)
+        
+        if [ -n "$FINDING_JSON" ] && [ "$FINDING_JSON" != "null" ]; then
+            RULE_ID=$(echo "$FINDING_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin).get('rule_id', ''))")
+            FINDING_ID=$(echo "$FINDING_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin).get('finding_id', ''))")
+            break
+        fi
     fi
     sleep 2
 done
 
 echo -e "\n\033[31m[02] ⚠ SUSPICIOUS BEHAVIOR DETECTED\033[0m"
 echo "     Rule: $RULE_ID"
-echo "     Asset: payment-service-demo"
+echo "     Asset: payment-demo-v17"
 
 while true; do
     INCIDENT_JSON=$(docker exec "$PG_CONTAINER" psql -U postgres -d zeraxis -tAc "

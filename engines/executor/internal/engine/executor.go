@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -199,7 +200,7 @@ func (e *Executor) Execute(ctx context.Context, execID string) error {
 		return errors.New("DENY: container missing in docker")
 	}
 
-	if containerState.ID != tContainer.String {
+	if !strings.HasPrefix(containerState.ID, tContainer.String) {
 		e.emitAudit("EXECUTION_ABORTED", "Container ID mismatch", tAsset.String, tDigest.String)
 		return errors.New("DENY: ambiguous or mismatched container ID")
 	}
@@ -428,11 +429,11 @@ func (e *Executor) verify(ctx context.Context, action, targetContainerID, target
 		return verificationResult{status: "FAILED", reason: "Docker inspect failed: " + err.Error()}
 	}
 
-	// Step A — Container ID must match exactly.
-	if state.ID != targetContainerID {
+	// Step A — Container ID must match exactly (using prefix match for short IDs).
+	if !strings.HasPrefix(state.ID, targetContainerID) {
 		return verificationResult{
 			status: "FAILED",
-			reason: fmt.Sprintf("container ID mismatch: expected %q got %q", targetContainerID, state.ID),
+			reason: fmt.Sprintf("container ID mismatch: expected prefix %q got %q", targetContainerID, state.ID),
 		}
 	}
 
