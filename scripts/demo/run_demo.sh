@@ -75,6 +75,7 @@ while true; do
         FROM incidents i
         JOIN incident_findings f ON i.incident_id = f.incident_id
         WHERE f.finding_id = '$FINDING_ID'
+          AND i.status IN ('OPEN', 'ACTIVE')
         LIMIT 1;
     " 2>/dev/null)
     
@@ -101,7 +102,7 @@ while true; do
     REC_JSON=$(docker exec "$PG_CONTAINER" psql -U postgres -d zeraxis -tAc "
         SELECT json_build_object('recommendation_id', recommendation_id, 'action', action)
         FROM incident_recommendations
-        WHERE incident_id = '$INCIDENT_ID' AND action = 'QUARANTINE_ASSET'
+        WHERE incident_id = '$INCIDENT_ID' AND action = 'QUARANTINE_ASSET' AND status = 'PROPOSED'
         ORDER BY created_at DESC LIMIT 1;
     " 2>/dev/null)
     
