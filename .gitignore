@@ -28,6 +28,11 @@ test-output.log
 # === Environment Files ===
 .env
 .env.local
+
+# === Discord Integration ===
+integrations/discord/.venv/
+integrations/discord/outbox.db
+integrations/discord/.env
 .env.*.local
 *.env
 
