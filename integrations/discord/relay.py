@@ -210,7 +210,8 @@ class DiscordCard:
             return self.edit(embed)
 
         post_url = self.url + "?wait=true"
-        payload = _wrap_embed(embed)
+        components = embed.pop("_components", None) if isinstance(embed, dict) else None
+        payload = _wrap_embed(embed, components=components)
         row_id = self.outbox.enqueue(self.run_id, payload)
         resp = self._http("POST", post_url, payload)
         if resp is None:
@@ -232,7 +233,8 @@ class DiscordCard:
             log.warning("No message_id — cannot edit; attempting create instead.")
             return self.create(embed)
         edit_url = self.url + f"/messages/{self._message_id}"
-        payload = _wrap_embed(embed)
+        components = embed.pop("_components", None) if isinstance(embed, dict) else None
+        payload = _wrap_embed(embed, components=components)
         row_id = self.outbox.enqueue(self.run_id, payload)
         resp = self._http("PATCH", edit_url, payload)
         if resp is not None:
@@ -286,6 +288,7 @@ class RunState:
         self.authorization_id: str = ""   # execution_authorizations.execution_id (PK)
         self.execution_id: str = ""
         self.verification_status: str = ""
+        self.findings_records: list[dict] = []
 
         # DB counts (filled post-run)
         self.db_findings: str = "UNAVAILABLE"
@@ -294,6 +297,15 @@ class RunState:
         self.db_executions: str = "UNAVAILABLE"
         self.db_verifications: str = "UNAVAILABLE"
         self.db_failed_verifications: str = "UNAVAILABLE"
+
+        # Recommendation selection (filled from DB + ranking)
+        self.best_rec: Optional[dict] = None        # top-ranked recommendation dict
+        self.rec_reason: str = ""                   # human-readable reason for selection
+        self.rec_alternatives: list[dict] = []      # other recs for this incident
+        # Authorization decision: None = AWAITING APPROVAL, dict = developer decision
+        self.auth_decision: Optional[dict] = None
+        self.selected_action: str = "NONE"
+        self.selection_status: str = "AWAITING DEVELOPER SELECTION"
 
     def record_detection(self, rule: str, asset: str):
         self.rule_id = rule
@@ -378,7 +390,7 @@ def _stage_line(state: RunState, stage: str) -> str:
             return "○ **Incident** — pending"
         return (
             f"✓ **Incident**\n"
-            f"  Risk: {record['risk']} · Confidence: {record['confidence']}%\n"
+            f"  Risk: {record['risk']}\n"
             f"  ID: `{_short(record['incident_id'])}`"
         )
     if stage == "recommendation":
@@ -395,7 +407,7 @@ def _stage_line(state: RunState, stage: str) -> str:
             return "○ **Authorization** — pending"
         auth_id = _short(state.authorization_id) if state.authorization_id else "—"
         approver = f" · `{state.approver}`" if state.approver else ""
-        return f"✓ **Authorization** — {record['status']}{approver}\n  Auth ID: `{auth_id}`"
+        return f"✓ **Authorization** — {record['status']}{approver}\n  Execution ID: `{auth_id}`"
     if stage == "execution":
         if record is None:
             return "○ **Execution** — pending"
@@ -447,11 +459,6 @@ def build_running_card(state: RunState) -> dict:
                 "value": _lifecycle_block(state),
                 "inline": False,
             },
-            {
-                "name": "Recovery",
-                "value": "NOT MEASURED",
-                "inline": False,
-            },
         ],
     }
     return embed
@@ -473,24 +480,56 @@ def build_final_card(state: RunState) -> dict:
         secs = int((state.end_utc - state.start_utc).total_seconds())
         duration = f"{secs // 60}m {secs % 60}s"
 
+    # db_recommendations = total recs generated for the incident (all statuses)
+    # db_executions      = recs that were approved and executed (authorized count)
     results_val = (
         f"Findings: **{state.db_findings}**\n"
         f"Incidents: **{state.db_incidents}**\n"
-        f"Recommendations: **{state.db_recommendations}**\n"
-        f"Executions: **{state.db_executions}**\n"
+        f"Recs generated: **{state.db_recommendations}**\n"
+        f"Recs executed: **{state.db_executions}**\n"
         f"Verified: **{state.db_verifications}**\n"
         f"Failed verifications: **{state.db_failed_verifications}**"
     )
 
+    findings_lines = []
+    if state.findings_records:
+        for f in state.findings_records:
+            fid_s = _short(f.get("finding_id", ""))
+            rule = f.get("rule_id", "—")
+            sev = f.get("severity", "—")
+            ev_detail = ""
+            raw_ev = f.get("evidence")
+            if raw_ev:
+                try:
+                    ev_data = json.loads(raw_ev) if isinstance(raw_ev, str) else raw_ev
+                    events = ev_data.get("events", []) if isinstance(ev_data, dict) else []
+                    if events:
+                        first_ev = json.loads(events[0]) if isinstance(events[0], str) else events[0]
+                        if isinstance(first_ev, dict):
+                            if first_ev.get("path"):
+                                ev_detail = f" · `{first_ev.get('operation', 'WRITE')}` `{first_ev.get('path')}`"
+                            elif first_ev.get("command"):
+                                cmd = str(first_ev.get("command"))[:35]
+                                ev_detail = f" · `{cmd}`"
+                except Exception:
+                    pass
+            findings_lines.append(f"• `{fid_s}` **{rule}** [{sev}]{ev_detail}")
+    findings_val = "\n".join(findings_lines)
+
     evidence_parts = []
     if state.incident_id:
         evidence_parts.append(f"Incident: `{state.incident_id}`")
+    for f in state.findings_records:
+        evidence_parts.append(f"Finding: `{f['finding_id']}`")
     if state.recommendation_id:
         evidence_parts.append(f"Recommendation: `{state.recommendation_id}`")
-    if state.authorization_id:
-        evidence_parts.append(f"Authorization: `{state.authorization_id}`")
-    if state.execution_id:
-        evidence_parts.append(f"Execution: `{state.execution_id}`")
+    if state.authorization_id and state.execution_id and state.authorization_id == state.execution_id:
+        evidence_parts.append(f"Auth / Exec: `{state.authorization_id}`")
+    else:
+        if state.authorization_id:
+            evidence_parts.append(f"Authorization (Execution ID): `{state.authorization_id}`")
+        if state.execution_id:
+            evidence_parts.append(f"Execution ID: `{state.execution_id}`")
     evidence_val = "\n".join(evidence_parts) if evidence_parts else "—"
 
     embed = {
@@ -537,16 +576,18 @@ def build_final_card(state: RunState) -> dict:
                 "value": results_val,
                 "inline": False,
             },
+            # ── Security Findings ─────────────────────────────────────────
+            *(
+                [{
+                    "name": f"Security Findings ({len(state.findings_records)})",
+                    "value": findings_val,
+                    "inline": False,
+                }] if findings_val else []
+            ),
             # ── Script execution ─────────────────────────────────────────
             {
                 "name": "Script Exit Code",
                 "value": str(state.exit_code) if state.exit_code is not None else "—",
-                "inline": True,
-            },
-            # ── Recovery ─────────────────────────────────────────────────
-            {
-                "name": "Recovery",
-                "value": "NOT MEASURED",
                 "inline": True,
             },
             # ── Evidence ─────────────────────────────────────────────────
@@ -557,15 +598,75 @@ def build_final_card(state: RunState) -> dict:
             },
         ],
     }
+
+    # ── Recommendation & Authorization (from recommend_select module) ─────
+    try:
+        from recommend_select import build_discord_recommendation_fields, rank_recommendations
+        # Derive inc-like dict for the ranker from state fields
+        inc_proxy = {
+            "incident_id": state.incident_id,
+            "risk_level": state.risk,
+            "confidence": state.confidence,
+            "asset_id": state.target,
+            "container_id": "",
+        }
+        recs_proxy: list[dict] = []
+        if state.best_rec is not None:
+            recs_proxy = [state.best_rec] + state.rec_alternatives
+        elif state.action:
+            # Build a minimal proxy rec from parsed demo output
+            recs_proxy = [{
+                "recommendation_id": state.recommendation_id or "—",
+                "action": state.action,
+                "priority": "CRITICAL",
+                "status": "APPROVED" if state.authorization_id else "PROPOSED",
+                "reason": "Action selected by ZERAXIS recommendation engine.",
+            }]
+
+        best, reason = (
+            (state.best_rec, state.rec_reason)
+            if state.best_rec is not None
+            else rank_recommendations(inc_proxy, recs_proxy)
+        )
+        sel_state = None
+        try:
+            from recommend_select import get_run_selection
+            sel_state = get_run_selection(state.run_id)
+        except Exception:
+            pass
+
+        rec_fields = build_discord_recommendation_fields(
+            best, reason, state.auth_decision, recs_proxy, selection_state=sel_state
+        )
+        # Insert before Evidence field (last entry) to keep evidence at bottom
+        embed["fields"] = embed["fields"][:-1] + rec_fields + [embed["fields"][-1]]
+
+        try:
+            from recommend_select import build_discord_components
+            is_awaiting = sel_state.get("status") == "AWAITING CONFIRMATION" if sel_state else False
+            is_done = state.final_status() in ("COMPLETE", "VERIFICATION FAILED", "FAILED")
+            embed["_components"] = build_discord_components(
+                selected_action=sel_state.get("selected_action") if sel_state else None,
+                awaiting_confirmation=is_awaiting,
+                disabled=is_done,
+            )
+        except Exception:
+            pass
+    except Exception as _rec_exc:
+        log.debug("Recommendation fields skipped: %s", _rec_exc)
+
     return embed
 
 
-def _wrap_embed(embed: dict) -> dict:
-    return {
+def _wrap_embed(embed: dict, components: Optional[list] = None) -> dict:
+    d = {
         "username": "AEGIS | ZERAXIS",
         "avatar_url": "https://cdn.discordapp.com/embed/avatars/0.png",
         "embeds": [embed],
     }
+    if components:
+        d["components"] = components
+    return d
 
 
 # ---------------------------------------------------------------------------
@@ -711,6 +812,30 @@ def _query_db(state: RunState):
             )
             state.db_findings = str(cur.fetchone()[0])
 
+            cur.execute(
+                "SELECT f.finding_id, f.rule_id, f.severity, f.first_seen, f.asset_id, f.evidence "
+                "FROM incident_findings inf "
+                "JOIN findings f ON f.finding_id = inf.finding_id "
+                "WHERE inf.incident_id = %s "
+                "ORDER BY f.first_seen",
+                (state.incident_id,),
+            )
+            try:
+                rows = cur.fetchall()
+                if rows and isinstance(rows, (list, tuple)):
+                    for r in rows:
+                        if isinstance(r, (list, tuple)) and len(r) >= 6:
+                            state.findings_records.append({
+                                "finding_id": str(r[0]),
+                                "rule_id": str(r[1]),
+                                "severity": str(r[2]),
+                                "first_seen": str(r[3]),
+                                "asset_id": str(r[4]) if r[4] else "",
+                                "evidence": r[5],
+                            })
+            except Exception:
+                pass
+
             # ── incident count (always 1 for a known incident_id) ────────
             cur.execute(
                 "SELECT COUNT(*) FROM incidents WHERE incident_id = %s",
@@ -778,6 +903,38 @@ def _query_db(state: RunState):
             )
             state.db_failed_verifications = str(cur.fetchone()[0])
 
+        # ── fetch all recommendations for ranking ─────────────────────────
+        if state.incident_id:
+            cur.execute(
+                "SELECT recommendation_id, action, priority, status, reason "
+                "FROM incident_recommendations WHERE incident_id = %s ORDER BY created_at",
+                (state.incident_id,),
+            )
+            all_recs = []
+            for row in cur.fetchall():
+                all_recs.append({
+                    "recommendation_id": str(row[0]),
+                    "action": row[1],
+                    "priority": row[2],
+                    "status": row[3],
+                    "reason": row[4],
+                })
+            if all_recs:
+                try:
+                    from recommend_select import rank_recommendations
+                    inc_proxy = {
+                        "incident_id": state.incident_id,
+                        "risk_level": state.risk,
+                        "confidence": state.confidence,
+                        "asset_id": state.target,
+                    }
+                    best, reason = rank_recommendations(inc_proxy, all_recs)
+                    state.best_rec = best
+                    state.rec_reason = reason
+                    state.rec_alternatives = [r for r in all_recs if r is not best]
+                except Exception as rank_exc:
+                    log.debug("Recommendation ranking skipped: %s", rank_exc)
+
         cur.close()
         conn.close()
         log.info(
@@ -800,6 +957,7 @@ def _query_db(state: RunState):
 
 def run(cmd: list[str], log_path: str) -> int:
     run_id = str(uuid.uuid4())
+    os.environ["ZERAXIS_RUN_ID"] = run_id
     start_utc = datetime.datetime.utcnow()
 
     outbox = Outbox(OUTBOX_FILE)

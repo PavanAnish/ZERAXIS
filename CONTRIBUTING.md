@@ -8,6 +8,7 @@ Thank you for your interest in contributing. ZERAXIS is a security engineering p
  
 ### Prerequisites.  
 
+
 | Requirement | Version | Notes |
 |-------------|---------|-------|
 | Go | `1.27` | Specified in Dockerfiles; `go.mod` may specify a compatible version |

@@ -39,5 +39,7 @@ if [ -f "$ENV_FILE" ]; then
 fi
 
 # ---- Forward to relay -------------------------------------------------------
+export VIRTUAL_ENV="$VENV"
+export PATH="$VENV/bin:$PATH"
 exec "$VENV/bin/python3" "$RELAY" ${LOG_ARG:+--log "$LOG_ARG"} \
      -- bash "$REPO_ROOT/scripts/demo/run_demo.sh"
